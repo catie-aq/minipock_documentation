@@ -1,149 +1,159 @@
 ---
-title: Installation
+title: Premier démarrage
+sidebar_position: 2
 ---
 
-## Installation PC
+Pour relier un MiniPock flashé au PC : alimentation, réglages réseau du robot, installation de l'environnement sur le PC, puis vérification de la liaison.
 
-:::warning
+## Ce qu'il faut
 
-L'installation de la stack robotique est nécessaire pour contrôler le MiniPock
+- un MiniPock dont les deux cartes sont flashées (stack applicative et stack moteur) ;
+- une batterie 4S chargée ;
+- un câble micro-USB pour la console série du robot ;
+- un réseau Wi-Fi en WPA2 personnel (clé partagée) avec un serveur DHCP ; le PC doit être sur le même réseau ;
+- un PC sous Linux avec Docker et Docker Compose.
 
-:::
+## Comment le robot se connecte
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
+Au démarrage, la stack applicative lit ses réglages dans sa mémoire flash, rejoint le réseau Wi-Fi et obtient son adresse IP par DHCP. Elle cherche ensuite l'agent micro-ROS qui tourne sur le PC, en UDP sur le port 8888 de l'adresse réglée comme « IP de l'agent ». Une fois l'agent trouvé, les topics du robot apparaissent côté PC sous son namespace.
 
-<Tabs>
-<TabItem value="docker" label="Docker 🐳" default>
+Quatre réglages sont stockés dans la flash :
+
+| Réglage | Rôle | Valeur par défaut |
+| --- | --- | --- |
+| SSID et mot de passe | Réseau Wi-Fi à rejoindre | valeurs compilées dans le firmware |
+| Canal | Canal Wi-Fi, facultatif | aucun (tous les canaux) |
+| IP de l'agent | Adresse IP du PC qui fait tourner l'agent micro-ROS | `192.168.1.3` |
+| Namespace | Préfixe de tous les topics du robot | `minipock_0` |
+
+Le domaine ROS (`ROS_DOMAIN_ID`) vaut 10. Il est fixé à la compilation du firmware et ne se règle pas depuis le robot : le PC doit utiliser le même.
+
+Les réglages ne sont relus qu'au démarrage : après une modification, il faut redémarrer le robot.
+
+## Mettre le robot sous tension
+
+Brancher la batterie 4S et mettre le robot sous tension. La LED de la carte Zest_Core_STM32H753ZI s'allume fixe tant que le robot n'a pas d'adresse IP, puis clignote à 1 Hz une fois connecté au Wi-Fi.
+
+## Régler le robot par la console série
+
+La console sert au premier réglage, quand le robot ne connaît pas encore le réseau.
+
+1. Relier le robot au PC avec le câble micro-USB.
+2. Ouvrir un terminal série à 115200 bauds sur le port qui apparaît, par exemple :
+
+   ```shell
+   picocom -b 115200 /dev/ttyACM0
+   ```
+
+3. Appuyer sur Entrée : l'invite `uart:~$` s'affiche.
+
+La commande `settings` regroupe les réglages :
+
+```text
+uart:~$ settings
+settings - Settings commands
+Subcommands:
+  ssid       : Set SSID
+  password   : Set password
+  channel    : Set channel
+  namespace  : Set namespace
+  agent_ip   : Set Agent IP address
+```
+
+Chaque sous-commande enregistre la valeur donnée en argument et affiche la valeur courante si on l'appelle sans argument. Pour un premier réglage :
+
+```text
+uart:~$ settings ssid MonReseau
+uart:~$ settings password MonMotDePasse
+uart:~$ settings agent_ip 192.168.1.42
+uart:~$ settings namespace minipock_0
+```
+
+- Un SSID qui contient des espaces se met entre guillemets.
+- SSID et mot de passe sont limités à 31 caractères.
+- L'IP de l'agent est l'adresse du PC sur le réseau du robot (`hostname -I` sur le PC). La commande refuse une adresse mal formée.
+- Le namespace doit être unique sur le réseau et correspondre à la configuration de flotte du PC : un robot d'identifiant `0` avec le préfixe `minipock_` s'appelle `minipock_0`.
+
+Redémarrer ensuite le robot (couper puis remettre l'alimentation). Une fois la LED clignotante, la console donne l'adresse IP obtenue par DHCP :
+
+```text
+uart:~$ net iface
+```
+
+## Régler le robot par l'interface web
+
+Une fois le robot sur le Wi-Fi, ses réglages se changent aussi depuis un navigateur, à l'adresse `http://<IP du robot>/`. La page charge Bootstrap et jQuery depuis Internet : le PC qui l'ouvre doit avoir accès à Internet, sinon la page s'affiche sans mise en forme et les boutons ne répondent pas.
+
+- Onglet Network : SSID et mot de passe Wi-Fi, état de la connexion et adresse IP. L'IP fixe n'est pas prise en charge dans cette version, seul le DHCP fonctionne.
+- Onglet System : namespace et IP de l'agent (renseigner les deux champs avant d'enregistrer), domaine ROS, état de la liaison micro-ROS, version du firmware, temps de fonctionnement, et les boutons Restart, E-Stop et Reset.
+
+Le bouton Reset remet le namespace et l'IP de l'agent à leurs valeurs par défaut, sans toucher au Wi-Fi. Le bouton Restart redémarre le robot, ce qui applique les réglages enregistrés.
+
+## Installer l'environnement sur le PC
+
+Tout le logiciel du PC tourne dans une image Docker publiée par le dépôt `minipock` (cibles `real` pour le robot, `simulation` pour Gazebo).
+
+Cloner le dépôt avec son sous-module de messages :
 
 ```shell
-git clone -b 2.2.0 git@github.com:catie-aq/minipock.git
+git clone --recurse-submodules https://github.com/catie-aq/minipock.git
 cd minipock
 ```
 
-Exécuter la commande suivante pour démarrer le container docker depuis le dossier `minipock`. Vous pouvez aussi utiliser `devcontainer` de VSCode.
+Pour suivre une version précise de cette documentation, ajouter `-b <version>` au clone.
+
+Démarrer le conteneur depuis le dossier `minipock` :
 
 ```shell
-docker compose run minipock-real # pour le robot réel
-docker compose run minipock-simulation # pour la simulation
+docker compose run minipock-real
 ```
 
-Exécuter les commandes suivantes pour compiler le workspace ROS2
+Le service `minipock-simulation` donne le même environnement avec Gazebo. Les deux services utilisent le réseau de l'hôte et fixent `ROS_DOMAIN_ID=10`.
+
+Dans le conteneur, compiler l'espace de travail :
 
 ```shell
-cd /workspaces/
-source /opt/ros/jazzy/setup.bash
-source /workspaces/minipock/install/setup.bash
-colcon build --merge-install --symlink-install
-```
-
-</TabItem>
-
-<TabItem value="standalone" label="Standalone 🖥️">
-
-Prérequis 📦
-
-- Installer [Ubuntu 22.04 LTS](https://ubuntu.com/download/raspberry-pi)
-- Installer [ROS2 Jazzy](https://docs.ros.org/en/humble/Installation.html)
-
-Créer un workspace ROS2 et cloner les dépôts MiniPock et micro-ROS
-
-```shell
-mkdir -p ~/colcon_ws/src
-cd ~/colcon_ws/src
-git clone -b 2.2.0 git@github.com:catie-aq/minipock.git
-git clone -b jazzy https://github.com/micro-ROS/micro_ros_setup.git
-```
-
-Mettre à jour les dépendances avec `rosdep`
-
-```bash
-sudo apt update && rosdep update
-rosdep install --from-paths src --ignore-src -y
-```
-
-Compiler le workspace
-
-```shell
-cd ~/colcon_ws
-colcon build --merge-install
-source install/setup.bash
-ros2 run micro_ros_setup create_agent_ws.sh
-colcon build --merge-install
+cd /workspaces
+colcon build --symlink-install --merge-install
 source install/setup.bash
 ```
 
-</TabItem>
+Le dépôt est monté dans `/workspaces/minipock`, mais le résultat du build reste dans le conteneur : il faut recompiler si le conteneur est supprimé. Pour ouvrir un second terminal dans le même conteneur, chercher son nom avec `docker ps`, puis :
 
-</Tabs>
-
-## Installation MiniPock 🚀
-
-### Installation de la Stack Applicative | Micro ROS 🪁
-
-:::info
-
-Module officiel µROS : [https://github.com/micro-ROS/micro_ros_zephyr_module.git](https://github.com/micro-ROS/micro_ros_zephyr_module)
-
-:::
-
-- Installer les [outils Zephyr OS](https://docs.zephyrproject.org/latest/develop/getting_started/index.html)
-- Initialiser le workspace Zephyr
-
-```bash
-west init -m https://github.com/catie-aq/zephyr_minipock --mr v2.2.0 minipock
-cd minipock
-west update
+```shell
+docker exec -it <nom du conteneur> bash
 ```
 
-- Configurer les réseaux Wi-Fi
+Les outils graphiques (RViz, téléopération `teleop_fps`) ont besoin d'accéder à l'affichage de l'hôte. Sur l'hôte, avant de démarrer le conteneur :
 
-```bash
-CONFIG_MICROROS_WIFI_SSID="ssid"
-CONFIG_MICROROS_WIFI_PASSWORD="password"
+```shell
+xhost +local:root
 ```
 
-:::info
+## Vérifier la liaison
 
-Le SSID et le mot de passe peuvent être configurés avec une commande shell ([documentation](3-Démarrage-rapide.md#configuration-des-paramètres-du-robot)).
+Lancer l'agent micro-ROS seul dans le conteneur :
 
-:::
-
-```bash
-
-- Compiler l’application
-
-```bash
-west build -b zest_core_stm32h753zi app/base-application
+```shell
+ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888
 ```
 
-- Flasher la carte
+Quand le robot se connecte, l'agent affiche la création de la session et de ses entités. Dans un second terminal :
 
-```bash
-west flash
+```shell
+ros2 topic list
 ```
 
-### Installation stack Contrôle moteurs
+Pour un robot `minipock_0`, la liste contient :
 
-L’application de contrôle moteur est basée sous Mbed OS.
-
-- Installer les [outils Mbed OS](https://6tron.catie-lab.net/ressources_logicielles/mbed/)
-- Télécharger le code source
-
-```bash
-git clone https://github.com/catie-aq/minipock_mbed-rbdc.git
-cd minipock_mbed-rbdc
+```text
+/minipock_0/cmd_vel
+/minipock_0/odom_raw
+/minipock_0/scan_raw
 ```
 
-- Déployer les dépendances
+Côté robot, `http://<IP du robot>/micro_ros_status` renvoie `{"status":"CONNECTED"}`.
 
-```bash
-mbed deploy
-```
+Arrêter cet agent avant de lancer la pile complète du robot réel, qui démarre son propre agent sur le même port.
 
-- Compiler et flasher
-
-```bash
-mbed compile
-sixtron flash
-```
+Si rien n'apparaît, voir [Dépannage](./9-depannage.md). Sinon, le robot peut être piloté au clavier : [Piloter le robot](./3-piloter-le-robot.md).
