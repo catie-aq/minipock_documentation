@@ -1,84 +1,62 @@
 ---
-title: Mise à jour
+title: Mettre à jour le firmware
+sidebar_position: 8
 ---
 
-## Mise à jour du système embarqué
+Le firmware de la stack applicative (Zephyr) se met à jour par Wi-Fi, sans sonde de programmation, depuis les [releases GitHub de minipock_zephyr-demo](https://github.com/catie-aq/minipock_zephyr-demo/releases). Le firmware de la stack moteur (Mbed) ne se met à jour qu'avec une sonde : voir [Compiler et flasher les firmwares](../developpeur/7-systeme-embarque.md#compiler-et-flasher-les-firmwares).
 
-Les mises à jour sont disponibles dans les realeases du projet [MiniPock](https://github.com/catie-aq/minipock_zephyr-demo/releases).
+## Fonctionnement
 
-### Lancer une mise à jour
+Le nœud ROS `firmware_updater`, lancé sur le PC, sert les images publiées sur GitHub. À chaque connexion à l'agent micro-ROS (démarrage du robot ou reconnexion), le robot envoie sa version au nœud. Si une version plus récente existe, le nœud la télécharge, puis le robot la récupère par morceaux de 1 024 octets et l'écrit dans sa seconde zone de flash. L'image est installée au redémarrage suivant par le chargeur d'amorçage MCUboot, qui remplace l'ancienne.
 
-Le système vérifie au demarrage si une mise à jour est disponible. Si c'est le cas, la mise à jour est téléchargée et installée automatiquement.
+![Protocole de mise à jour](../../img/mise_a_jour.drawio.png)
 
-Lancer une mise à jour manuellement :
+## Prérequis
 
+- le robot est relié au PC (voir [Premier démarrage](./2-premier-demarrage.md)) ;
+- le PC a accès à Internet, pour interroger l'API GitHub et télécharger l'image ;
+- la version visée est publiée sur GitHub : une release encore en brouillon n'est pas visible du nœud.
+
+## Lancer une mise à jour
+
+Dans le conteneur, lancer le nœud avec le namespace du robot :
+
+```shell
+ros2 run minipock_firmware_updater firmware_updater --ros-args -p namespace:=minipock_0
 ```
-firmware update
+
+Par défaut, le nœud propose la dernière release (`method:=latest`). Pour viser une version précise, passer son tag :
+
+```shell
+ros2 run minipock_firmware_updater firmware_updater --ros-args -p namespace:=minipock_0 -p method:=v2.2.0
 ```
 
-Afficher la version du firmware :
+Le robot ne demande la mise à jour qu'au moment où il se connecte à l'agent. Si le nœud est lancé après, deux solutions :
 
+- redémarrer le robot ;
+- taper dans la console série du robot :
+
+  ```text
+  uart:~$ firmware update
+  ```
+
+Le terminal du nœud affiche la version trouvée, puis le numéro de chaque morceau envoyé. Une fois le téléchargement terminé, redémarrer le robot pour installer la nouvelle version.
+
+## Vérifier la version
+
+Dans la console série :
+
+```text
+uart:~$ firmware version
+v2.2.0
 ```
-firmware version
-```
 
-## API du noeud `FirmwareUpdater`
+La version s'affiche aussi dans l'onglet System de l'interface web, et à l'adresse `http://<IP du robot>/version`.
 
-Le noeud `FirmwareUpdater` gère les mises à jour du firmware pour le dispositif MiniPock. Il expose deux services ROS2 : `TrigUpdate` et `GetChunk`.
+## Limites
 
-### Paramètres
+- Pas de retour à une version plus ancienne : le robot ne télécharge une image que si elle est plus récente que la sienne.
+- Une mise à jour ne vise qu'un robot à la fois, celui dont le namespace est passé au nœud.
+- Les boutons de mise à jour de l'interface web sont désactivés dans cette version.
 
-- `namespace` (string, défaut : `"minipock_0"`) : Préfixe utilisé pour les noms des services.
-- `method` (string, défaut : `"latest"`) : Méthode de mise à jour. Peut être `"latest"` ou une version spécifique.
-
-### Services
-
-#### `TrigUpdate`
-
-Service permettant de vérifier si une nouvelle version du firmware est disponible et de déclencher une mise à jour.
-
-- **Requête :**
-  - `actual_version` (message `Version`) : Version actuelle du firmware.
-
-- **Réponse :**
-  - `success` (int) : Code de succès ou d'erreur (voir `TrigUpdateErrorCode`).
-  - `new_version_available` (bool) : Indique si une nouvelle version est disponible.
-  - `new_version` (message `Version`) : Détails de la nouvelle version (si disponible).
-  - `size` (int) : Taille du firmware en octets.
-
-#### `GetChunk`
-
-Service permettant de récupérer des segments du firmware.
-
-- **Requête :**
-  - `version` (message `Version`) : Version cible du firmware.
-  - `chunk_id` (int) : Identifiant du segment demandé.
-  - `chunk_size` (int) : Taille du segment en octets.
-
-- **Réponse :**
-  - `success` (int) : Code de succès ou d'erreur (voir `GetChunkErrorCode`).
-  - `chunk_id` (int) : Identifiant du segment retourné.
-  - `chunk_byte` (byte array) : Données du segment.
-  - `chunk_checksum` (int) : Somme de contrôle du segment.
-
-### Codes d'erreur
-
-#### `TrigUpdateErrorCode`
-
-- `SUCCESS` (0) : Opération réussie.
-- `PARAMETER_NOT_DECLARED` (1) : Paramètre non déclaré.
-- `INVALID_METHOD` (2) : Méthode invalide.
-- `GITHUB_FETCH_ERROR` (3) : Erreur lors de la récupération des tags GitHub.
-- `NO_BIN_FILE` (4) : Aucun fichier `.bin` trouvé.
-- `BIN_DOWNLOAD_ERROR` (5) : Erreur lors du téléchargement du fichier `.bin`.
-- `SCHEMA_VALIDATION_FAILED` (6) : Échec de la validation du schéma JSON.
-
-#### `GetChunkErrorCode`
-
-- `SUCCESS` (0) : Opération réussie.
-- `VERSION_NOT_FOUND` (1) : Version non trouvée.
-- `END_OF_FILE` (2) : Fin du fichier atteinte.
-
-### Protocole de mise à jour
-
-![schema](../img/mise_a_jour.drawio.png)
+Les services ROS et les codes d'erreur du nœud sont décrits dans [Système embarqué et contrat firmware](../developpeur/7-systeme-embarque.md#mise-à-jour-par-micro-ros).

@@ -1,73 +1,31 @@
 ---
-title: SLAM
+title: Cartographier son espace
+sidebar_position: 4
 ---
 
-Le SLAM (Simultaneous Localization and Mapping) est une technique permettant de dessiner une carte en estimant la position actuelle dans un espace arbitraire.
+La cartographie (SLAM, localisation et cartographie simultanées) construit une carte de l'espace à partir du LiDAR et de l'odométrie pendant qu'on déplace le robot. MiniPock utilise Cartographer. La carte obtenue sert ensuite à la navigation.
 
-## Lancement du SLAM
+:::info À compléter
 
-Lancez le bringup du MiniPock (nécessaire pour la communication avec le robot réel)
+La phase 2 de la réécriture ajoute :
 
-```shell
-ros2 launch minipock_bringup bringup.launch.py
-```
+- le lancement de Cartographer pour un robot donné, sur le robot réel et en simulation ;
+- la commande de sauvegarde de la carte avec le topic de carte du robot ;
+- l'emplacement où ranger la carte pour qu'elle soit utilisée par la navigation.
 
-Lancez ensuite le SLAM en utilisant `cartographer`
+:::
 
-```shell
-ros2 launch minipock_cartographer cartographer.launch.py
-```
+## Lancer la cartographie
 
-![image](../img/2064346604.png)
+La carte se construit dans RViz au fur et à mesure que le robot se déplace. Le robot se pilote au clavier pendant ce temps (voir [Piloter le robot](./3-piloter-le-robot.md)) : avancer lentement, passer près des murs et revenir sur ses pas pour refermer les boucles.
 
-Lancez ensuite le noeud de téléopération pour contrôler le robot et cartographier la zone
+![Cartographie dans RViz](../../img/2064346604.png)
 
-```shell
-ros2 run minipock_teleop minipock_teleop
-```
+## Sauvegarder la carte
 
-## Sauvegarde de la carte
+Une fois la zone couverte, la carte s'enregistre avec l'outil `map_saver_cli` du paquet `nav2_map_server`. Il produit deux fichiers :
 
-La carte est dessinée sur la base de l'odométrie du robot, des informations de tf et de scan. Ces données cartographiques sont dessinées dans la fenêtre RViz au fur et à mesure que le MiniPock se déplace. Après avoir créé une carte complète de la zone souhaitée, il est nécessaire de sauvegarder les données.
+- `<nom>.pgm` : l'image de la grille d'occupation ;
+- `<nom>.yaml` : la résolution, l'origine et les seuils d'occupation de la carte.
 
-Lancez le nœud `map_saver_cli` dans le paquet `nav2_map_server` pour créer des fichiers de carte.
-Le fichier de carte est enregistré dans le répertoire où le nœud `map_saver_cli` a été lancé.
-À moins qu'un nom de fichier spécifique ne soit fourni, map sera utilisé comme nom de fichier par défaut et créera `map.pgm` et `map.yaml`.
-
-```shell
-ros2 run nav2_map_server map_saver_cli -f ~/map
-```
-
-L'option `-f` spécifie l'emplacement du dossier et le nom du fichier dans lequel les fichiers doivent être enregistrés.
-
-Avec la commande ci-dessus, map.pgm et map.yaml seront enregistrés dans le dossier personnel.
-
-## API Documentation
-
-### Noeuds
-
-- `/cartographer_node`: Ce noeud est responsable de la construction de la carte du robot MiniPock.
-- `/cartographer_occupancy_grid_node`: Ce noeud est responsable de la publication de la carte de probabilité d'occupation.
-- `rviz2` : Visualisation de la carte en temps réel.
-- `odom_relay` : Relais de l'odométrie de `minipock_0/odom` à `odom` voir [documentation](https://google-cartographer-ros.readthedocs.io/en/latest/configuration.html)
-- `scan_relay` : Relais des scans de `minipock_0/scan` à `scan` voir [documentation](https://google-cartographer-ros.readthedocs.io/en/latest/configuration.html)
-
-### Topics
-
-Publiés par `cartographer_node`:
-
-- `/submap_list`: Ce topic diffuse la liste des submaps.
-- `/trajectory_node_list`: Ce topic publie la liste des trajectoires.
-- `/tf`: Le topic `/tf` publie les transformations entre les différents repères coordonnés dans le robot.
-- `/contraint_list`: Ce topic publie les contraintes entre les différentes trajectoires.
-- `/landmark_poses_list`: Ce topic publie les poses des landmarks.
-- `/scan_matched_points2`: Ce topic publie les points de scan correspondants.
-
-Publiés par `cartographer_occupancy_grid_node`:
-
-- `/map`: Ce topic publie la carte de probabilité d'occupation.
-
-Soucrit par `cartographer_node`:
-
-- `/scan`: Ce topic reçoit les scans du lidar.
-- `/odom`: Ce topic reçoit l'odométrie du robot.
+L'option `-f` donne le chemin et le nom des fichiers, sans extension. Sans cette option, les fichiers s'appellent `map.pgm` et `map.yaml` et sont écrits dans le dossier courant.
