@@ -1,145 +1,104 @@
 ---
-title: Planification de missions
+title: Mission Open-RMF
+sidebar_position: 8
 ---
 
-## Open-RMF
+Open-RMF (Open Robotics Middleware Framework) répartit des tâches entre plusieurs robots, éventuellement de fabricants différents, en gérant les espaces partagés, les trajectoires et les conflits. Il vise des lieux comme des hôpitaux, des hôtels ou des universités, avec des portes, des ascenseurs et plusieurs flottes à coordonner. Le paquet `minipock_fleet_adapter` relie une flotte MiniPock à Open-RMF ; il a été mis au point en simulation sur une mission de patrouille.
 
-Le Robot Middleware Framework Open Source (Open-RMF), est basé sur ROS2 et essaye de gérer et simplifier les systèmes multi-robots hétérogènes.
+Pour aller plus loin : le [livre Open-RMF](https://osrf.github.io/ros2multirobotbook/intro.html), le dépôt [open-rmf/rmf](https://github.com/open-rmf/rmf) et ses [démos](https://github.com/open-rmf/rmf_demos).
 
-Il est conçu pour répondre à des problématiques de répartition de tâches entre robots en gérant les espaces, les trajectoires et les potentiels conflits. Les robots peuvent alors avoir des provenances différentes sans que l'utilisateur soit impacté et restreint dans ses choix.
+## Environnement
 
-Le challenge étant de rester suffisamment générique pour gérer différent scénarios, différentes infrastructures, sur des temporalités variables, tout en étant flexible sur l'intégration de nouveaux modèles ou applications.
+L'adaptateur a été développé avec ROS 2 Jazzy et Gazebo Harmonic. L'image Docker de simulation contient déjà Open-RMF (`ros-jazzy-rmf-dev`) et déclare les chemins des plugins Gazebo d'Open-RMF (`GZ_SIM_SYSTEM_PLUGIN_PATH`, `GZ_GUI_PLUGIN_PATH`). Hors de l'image :
 
-Le cas d'utilisation imaginé encadre des lieux vastes tels que des centres commerciaux, des universités, des hôtels, ou encore des hôpitaux, qui ont besoin de diriger plusieurs flottes de robots pour le nettoyage, la livraison ou encore la patrouille. Ces lieux ont donc probablement des infrastructures à gérer comme des portes, des ascenseurs ou encore des distributeurs.
-
-Pour une description plus détaillée, veuillez consulter le [livret](https://osrf.github.io/ros2multirobotbook/intro.html) ainsi que le README de [open-rmf](https://github.com/open-rmf/rmf), de leur [démos](https://github.com/open-rmf/rmf_demos) ainsi que de tout autre composants de ce framework.
-
-## Prise en main Open-RMF
-
-En se basant sur [les packages de démos](https://github.com/open-rmf/rmf_demos/tree/main) fournis par Open-RMF et grâce à de la [documentation](https://osrf.github.io/ros2multirobotbook/intro.html), le plus accessible était la construction d'une carte.
-Le deuxième défi était d'avoir un minipock en simulation qui puisse réagir à une mission de patrouille prédéfinie par Open-RMF.
-
-L'environnement choisi se compose de **ros2 Jazzy** et de **gazebo Harmonic** afin d'avoir moins de problèmes de compatibilité et un développement à jour.
-
-:::info
-Pour télécharger les composants de Open-RMF:
-
-```bash
+```shell
 sudo apt update && sudo apt install ros-jazzy-rmf-dev
-```
-
-Puis rendre  les librairies accessibles:
-
-```bash
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$GZ_SIM_SYSTEM_PLUGIN_PATH:/opt/ros/jazzy/lib/rmf_robot_sim_gz_plugins:/opt/ros/jazzy/lib/rmf_building_sim_gz_plugins
 export GZ_GUI_PLUGIN_PATH=$GZ_GUI_PLUGIN_PATH:/opt/ros/jazzy/lib/rmf_robot_sim_gz_plugins:/opt/ros/jazzy/lib/rmf_building_sim_gz_plugins
-source ~/.bashrc
 ```
 
-:::
+L'adaptateur importe la bibliothèque Python `nudged`, absente de l'image et des dépendances du paquet. Dans le conteneur :
 
-### Construction d'une carte
+```shell
+pip3 install --break-system-packages nudged
+```
 
-La création d'une nouvelle carte est assez simple grâce à l'interface graphique proposée. Son utilisation est expliquée dans ce [guide](https://osrf.github.io/ros2multirobotbook/traffic-editor.html).
+## Construire une carte
 
-Cette éditeur permet de créer, entre autre, des "sommets" ou *vertices*. Ce sont des points identifiés et nommables, qui peuvent posséder des attributs tels "zone de chargement", "zone de stationnement", etc, et donc d'être le point par défaut d'un robot.
+Les cartes Open-RMF se dessinent avec [Traffic Editor](https://osrf.github.io/ros2multirobotbook/traffic-editor.html). À partir d'un plan, on trace les murs, les sols et les étages, puis les voies de circulation que les robots pourront emprunter.
 
-Afin d'ajouter un robot sur un *vertex* il est sûrement nécessaire de l'ajouter à la main dans le fichier en .building.yaml créé au niveau du vertex souhaité (prendre exemple sur la [map demos office](https://github.com/open-rmf/rmf_demos/blob/main/rmf_demos_maps/maps/office/office.building.yaml)). Il est d'ailleurs parfois plus rapide de compléter certaines propriétés des *vertices* à la main dans le fichier, l'interface ne nous laisse les ajouter qu'une par une par fenêtre interposée.
+L'éditeur place des sommets (vertices) : des points nommés qui peuvent porter des attributs comme « zone de chargement » ou « zone de stationnement », et servir de point de départ à un robot. L'interface ne permet d'ajouter les attributs qu'un par un ; il est souvent plus rapide de les écrire directement dans le fichier `.building.yaml`. Pour poser un robot sur un sommet, il faut aussi l'ajouter à la main dans ce fichier, sur le modèle de la [carte office des démos](https://github.com/open-rmf/rmf_demos/blob/main/rmf_demos_maps/maps/office/office.building.yaml).
 
-L'option *crowd_sim* permettant d'ajouter des personnes qui peuvent se déplacer n'a pas été testée.
+Non testé : l'option `crowd_sim`, qui ajoute des personnes en mouvement, et le bouton « zone de mission », sans documentation trouvée.
 
-A partir d'un plan quelconque, il est possible de créer une pièce. En se basant sur une image il est possible de construire des murs, des sols, des étages, etc. Le plus intéressant étant de construire des lignes de déplacement que les robots pourront ensuite emprunter. Aucune documentation sur le bouton "zone de mission" n'a été trouvée.
+![Carte empty_room dans Traffic Editor](../../img/logiciel_de_mission/traffic_editor_empty_room.png)
 
-![empty_room](../img/logiciel_de_mission/traffic_editor_empty_room.png)
-
-Une fois la carte éditée, les *building map tools* peuvent être utilisés pour créer des fichiers de navigation, un fichier *world* pour gazebo et les dossiers des modèles nécessaires à la génération du monde.
-Pour ces différentes fonctionnalités, les instructions sont fournies dans le [README du dépôt traffic editor](https://github.com/open-rmf/rmf_traffic_editor).
+Les outils `building_map_tools` produisent ensuite, à partir de la carte, les graphes de navigation, un monde Gazebo et les modèles dont il a besoin (voir le [README de rmf_traffic_editor](https://github.com/open-rmf/rmf_traffic_editor)).
 
 :::warning
 
-Le monde .world généré par *building map tools* **ne contient pas les plugins nécessaires au bon fonctionnement du lidar**. Il convient d'**adapter le fichier** pour garantir un **fonctionnement optimal de la navigation**.
+Le monde généré par `building_map_tools` ne contient pas les plugins dont le LiDAR a besoin. Il faut les ajouter à la main pour que la navigation fonctionne.
 
 :::
 
-### Fichiers de configuration
+## Fichiers de configuration
 
-Les fichiers de configuration utiles sont:
+Pour la carte `empty_room`, le paquet `minipock_fleet_adapter` fournit :
 
-- **La configuration de la flotte**: Description des spécificités des robots couvrant par exemple, la taille de leur empreinte, la capacité de leur batterie, les tâches réalisables, les noms des robots et bien d'autres paramètres.
-- **La configuration rviz**: Avec la gestion des plugins *rmf*, ce qui permet de visualiser les tâches.
+- `map/empty_room/` : la carte `.building.yaml` et le graphe de navigation `nav_graphs/0.yaml` ;
+- `config/empty_room/minipock_config.yaml` : la configuration de la flotte pour Open-RMF (empreinte des robots, batterie, tâches possibles, noms des robots…).
 
-:::note
-Actuellement, les fichiers de configuration nécessaires au fonctionnement de *rmf* sont inspirés de ceux du [dépôt de rmf demos](https://github.com/open-rmf/rmf_demos/tree/main). *Ils pourraient à terme faire l'objet d'une refonte pour ne pas faire doublon avec les fichiers de configurations déjà fournis par minipock.*
+La configuration RViz `navigation2_rmf` de `minipock_navigation2` affiche les plugins Open-RMF.
+
+Ces fichiers sont repris des [démos Open-RMF](https://github.com/open-rmf/rmf_demos/tree/main). Ils recoupent en partie la configuration de flotte de MiniPock et pourront être fusionnés plus tard.
+
+## Lancer une démo de patrouille
+
+:::info À compléter
+
+La phase 2 de la réécriture donne la commande de lancement de la simulation et de la navigation avec la nouvelle pile. Le fichier de flotte par défaut (`minipock_bringup/config/minipocks.yaml`) utilise déjà le monde `empty_room_world`, la carte `empty_room_map`, la configuration RViz `navigation2_rmf`, et donne à ses deux robots des positions de départ prévues pour cette carte.
+
 :::
 
-### Lancement d'une démo simulation + navigation + RMF
+Lancer d'abord la simulation et la navigation de la flotte (voir [Simuler sans robot](../utilisateur/7-simuler-sans-robot.md) et [Naviguer](../utilisateur/5-naviguer.md)). Les positions de départ des robots dans le fichier de flotte doivent correspondre aux sommets où ils sont déclarés dans la carte Open-RMF.
 
-Le lancement d'une [simulation](Simulation.md) et de la stack de [navigation](Navigation.md) reste presque inchangé, il suffit juste de changer le nom du monde dans les paramètres de la simulation, par exemple:
+![Simulation empty_room avec deux robots](../../img/logiciel_de_mission/simu_empty_room_multi_robot.png)
 
-```bash
-ros2 launch minipock_gz spawn.launch.py world:=empty_room_world
-```
+![Navigation avec les plugins Open-RMF dans RViz](../../img/logiciel_de_mission/navigation_rviz_rmf_multi_minipock.png)
 
-![empty_room_world](../img/logiciel_de_mission/simu_empty_room_multi_robot.png)
+Lancer ensuite Open-RMF et l'adaptateur de flotte :
 
-Il faut aussi changer le nom de la map et du fichier rviz si besoin.Il est nécessaire d'adapter le fichier de configuration de minipock pour donner les coordonnées des *vertices* sur lesquels ils se trouvent.
-
-![empty_room_rmf](../img/logiciel_de_mission/navigation_rviz_rmf_multi_minipock.png)
-
-Le lancement de la partie *rmf* se fait comme suit:
-
-```bash
-source ~/.bashrc
+```shell
 ros2 launch minipock_fleet_adapter empty_room.launch.xml server_uri:="ws://localhost:8000/_internal"
 ```
 
-si pas de nudged:
+L'argument `server_uri` n'est utile qu'avec un serveur d'API Open-RMF (rmf-web) qui écoute à cette adresse.
 
-```bash
-sudo apt-get install python3-pip
-pip install nudged
-```
-
-![empty_room_rmf](../img/logiciel_de_mission/navigation_rviz_rmf_fleetadapter_minipock.png)
+![Adaptateur de flotte connecté](../../img/logiciel_de_mission/navigation_rviz_rmf_fleetadapter_minipock.png)
 
 :::info
-Un seul robot est préconfiguré dans rviz, il faut rajouter les autres à la main
+
+La configuration RViz ne montre qu'un robot ; les autres s'ajoutent à la main.
+
 :::
 
-Lancement d'une [tâche de patrouille](https://github.com/open-rmf/rmf_demos/blob/main/rmf_demos_tasks/rmf_demos_tasks/dispatch_patrol.py) basée sur les [demos rmf](https://github.com/open-rmf/rmf_demos/tree/main):
+Envoyer une [tâche de patrouille](https://github.com/open-rmf/rmf_demos/blob/main/rmf_demos_tasks/rmf_demos_tasks/dispatch_patrol.py), adaptée des démos Open-RMF :
 
-```bash
-source ~/.bashrc
+```shell
 ros2 run minipock_fleet_adapter dispatch_patrol -p up_left --use_sim_time
 ```
 
-![patrol](../img/logiciel_de_mission/navigation_rviz_rmf_mission_minipock_start.png)
+![Début de la patrouille](../../img/logiciel_de_mission/navigation_rviz_rmf_mission_minipock_start.png)
 
-![patrol](../img/logiciel_de_mission/navigation_rviz_rmf_minipock_mission_end.png)
+![Fin de la patrouille](../../img/logiciel_de_mission/navigation_rviz_rmf_minipock_mission_end.png)
 
-### Tâche custom
+## Tâches personnalisées
 
-suivre [tuto pour savoir comment ajouter nouvelle tâche](https://osrf.github.io/ros2multirobotbook/task_new.html) => pour avoir une tâche "custom" qui est faites avec les briques déjà prévues.
+Le livre Open-RMF explique comment [composer une nouvelle tâche](https://osrf.github.io/ros2multirobotbook/task_new.html) à partir des briques existantes.
 
-:::info
-**Discussion autour des tâches:**
+Les tâches d'Open-RMF restent assez contraintes. Le projet travaille à des tâches décrites par des graphes, avec une interface graphique : voir la [discussion 169](https://github.com/open-rmf/rmf/discussions/169) et la [présentation des objectifs](https://docs.google.com/presentation/d/1XE4A_72Y0qLHpkoXuEI4dEKK3Jf0zM7cgX1yj1XTEJg/edit#slide=id.g2d18c1126ba_0_190).
 
-Actuellement elles sont très restreintes et ne permettent pas beaucoup de liberté, ils sont en train d'implémenter de quoi créer des tâches via des graphes, avec GUI etc:
+## Limites connues
 
-[169](https://github.com/open-rmf/rmf/discussions/169)
-
-Présentation de leurs objectifs/technos/etc:
-
-[Discussion sur les tâches](https://docs.google.com/presentation/d/1XE4A_72Y0qLHpkoXuEI4dEKK3Jf0zM7cgX1yj1XTEJg/edit#slide=id.g2d18c1126ba_0_190)
-
-:::
-
-## Quelques détails
-
-:::info
-
-- *"Currently we assume each robot in the map has a dedicated charging location as annotated with the is_charger option in the traffic editor map"*
-
-- Pas de stack de navigation complète intégrée à *rmf* actuellement, trop complexe à faire tourner sinon pour la simulation​
-
-:::
+- Open-RMF suppose que chaque robot a une borne de recharge dédiée, déclarée avec l'option `is_charger` dans Traffic Editor.
+- La pile de navigation complète n'est pas intégrée à Open-RMF : en simulation, l'ensemble serait trop lourd à faire tourner.
