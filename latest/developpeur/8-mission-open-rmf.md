@@ -54,13 +54,35 @@ Ces fichiers sont repris des [démos Open-RMF](https://github.com/open-rmf/rmf_d
 
 ## Lancer une démo de patrouille
 
-:::info À compléter
+:::warning
 
-La phase 2 de la réécriture donne la commande de lancement de la simulation et de la navigation avec la nouvelle pile. Le fichier de flotte par défaut (`minipock_bringup/config/minipocks.yaml`) utilise déjà le monde `empty_room_world`, la carte `empty_room_map`, la configuration RViz `navigation2_rmf`, et donne à ses deux robots des positions de départ prévues pour cette carte.
+Cette démonstration a été mise au point avec la version 2.2.x. Elle n'a pas été rejouée avec la pile actuelle (frames préfixées, carte partagée, fichier de flotte dans `minipock_bringup`) ; la reprise d'Open-RMF fait l'objet d'un chantier séparé.
 
 :::
 
-Lancer d'abord la simulation et la navigation de la flotte (voir [Simuler sans robot](../utilisateur/7-simuler-sans-robot.md) et [Naviguer](../utilisateur/5-naviguer.md)). Les positions de départ des robots dans le fichier de flotte doivent correspondre aux sommets où ils sont déclarés dans la carte Open-RMF.
+Le fichier de flotte par défaut utilise le monde `office`. Pour la démo, écrire un fichier de flotte sur la salle vide, avec la configuration RViz `navigation2_rmf` et les robots posés sur les sommets où ils sont déclarés dans la carte Open-RMF, par exemple `/workspaces/minipock/empty_room.yaml` :
+
+```yaml
+namespace: minipock_
+world: "empty_room_world"
+map: "empty_room_map"
+rviz: "navigation2_rmf"
+fleet:
+  "0":
+    mode: holonomic
+    position: [2.053, -6.216]
+  "1":
+    mode: differential
+    position: [7.929, -3.815]
+```
+
+Lancer d'abord la simulation et la navigation de la flotte (voir [Simuler sans robot](../utilisateur/7-simuler-sans-robot.md)) :
+
+```shell
+ros2 launch minipock_bringup sim.launch.py config:=/workspaces/minipock/empty_room.yaml
+```
+
+Les positions de départ des robots dans le fichier de flotte doivent correspondre aux sommets où ils sont déclarés dans la carte Open-RMF.
 
 ![Simulation empty_room avec deux robots](../../img/logiciel_de_mission/simu_empty_room_multi_robot.png)
 
