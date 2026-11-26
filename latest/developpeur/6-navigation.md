@@ -88,6 +88,8 @@ Conventions du fichier :
 
 `controller_server.min_y_velocity_threshold` vaut 0,001 : la valeur par défaut de Nav2 (0,5) annulerait la vitesse latérale lue dans l'odométrie du robot holonome.
 
+Les bornes d'accélération de MPPI sont symétriques (`ax_min = -ax_max`, `ay_min = -ay_max`, vérifié par `test_mppi_acceleration_symmetric`). MPPI borne chaque commande tirée à `[v + ax_min·dt, v + ax_max·dt]` autour de la vitesse mesurée `v` : avec une décélération plus forte que l'accélération, la commande moyenne retombe sous `v` à chaque cycle et le robot ne démarre pas (« Failed to make progress »). La décélération plus forte reste possible dans le velocity smoother.
+
 ### Surcouches par cinématique
 
 | Paramètre | `differential.yaml` | `holonomic.yaml` |
@@ -126,7 +128,7 @@ Le firmware de la stack moteur (`minipock_mbed-rbdc`) borne les consignes. Les p
 | --- | --- | --- |
 | Vitesse linéaire | 2 m/s | 0,5 m/s en avant, 0,25 m/s en arrière ; 0,5 m/s en latéral (holonome) |
 | Accélération linéaire | 0,7 m/s² | 0,7 m/s² |
-| Décélération linéaire | 3,4 m/s² | 1,5 m/s² |
+| Décélération linéaire | 3,4 m/s² | 1,5 m/s² dans le velocity smoother, 0,7 m/s² dans MPPI |
 | Vitesse angulaire | 3π rad/s (9,42) | 1,5 rad/s |
 | Accélération angulaire | π rad/s² (3,14) | 3,0 rad/s² |
 
