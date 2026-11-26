@@ -5,11 +5,7 @@ sidebar_position: 9
 
 La plupart des problèmes se diagnostiquent avec la LED de la carte Zest_Core_STM32H753ZI, la console série du robot (voir [Premier démarrage](./2-premier-demarrage.md#régler-le-robot-par-la-console-série)) et son interface web.
 
-:::info À compléter
-
-La phase 2 de la réécriture ajoute les problèmes de simulation, de navigation et de cartographie, une fois les nouveaux fichiers de lancement publiés.
-
-:::
+Les problèmes de lancement, de simulation, de navigation et de cartographie sont en fin de page.
 
 ## La LED reste fixe
 
@@ -61,3 +57,57 @@ ros2 topic pub --once /minipock_0/cmd_vel geometry_msgs/msg/Twist "{}"
 ```
 
 Si la liaison est perdue, couper l'alimentation du robot.
+
+## Le launch s'arrête aussitôt sur une erreur de fichier de flotte
+
+Le fichier de flotte est vérifié avant tout lancement, et le message désigne le champ fautif, par exemple :
+
+```text
+Fleet id 0 is not a string: quote it in the YAML (e.g. "0":)
+```
+
+- Mettre les identifiants de robots entre guillemets (`"0":`).
+- Retirer les champs `bringup` et `use_sim_time` d'un fichier écrit pour une version 2.2.x.
+- Un fichier donné par son nom doit être installé dans `minipock_bringup/config` ; sinon, donner son chemin complet.
+
+Liste des messages dans [Configuration de flotte](../developpeur/4-configuration-de-flotte.md#validation).
+
+## `real.launch.py` ne trouve pas `micro_ros_agent`
+
+Le message `package 'micro_ros_agent' not found` indique que le launch tourne dans l'image `simulation`. L'agent micro-ROS n'existe que dans l'image `real` : lancer `docker compose run minipock-real`.
+
+## Gazebo ou RViz ne s'ouvre pas
+
+Les fenêtres ont besoin de l'affichage de l'hôte : lancer `xhost +local:root` sur l'hôte avant de démarrer le conteneur (voir [Premier démarrage](./2-premier-demarrage.md#installer-lenvironnement-sur-le-pc)). Sur une machine sans écran, lancer la simulation avec `headless:=true rviz:=false`.
+
+## La simulation est très lente
+
+Sans carte graphique accessible au conteneur, Gazebo calcule le LiDAR simulé sur le processeur : avec deux robots, la simulation peut tourner à quelques pour cent du temps réel. Le robot bouge alors au ralenti, mais tout reste cohérent, car les nœuds suivent l'horloge de la simulation. Pour aller plus vite, donner le GPU au conteneur, ou réduire le nombre de robots.
+
+## Le robot n'est pas à sa place sur la carte
+
+Au lancement, chaque robot est supposé être à la position de départ du fichier de flotte. Si le robot réel est posé ailleurs, le scan ne colle pas aux murs de la carte et la navigation échoue. Redonner sa position avec l'outil 2D Pose Estimate du robot dans RViz (voir [Naviguer](./5-naviguer.md#donner-la-position-initiale)), ou corriger la position dans le fichier de flotte.
+
+## La navigation ne démarre pas
+
+- Au démarrage, des messages `Timed out waiting for transform` s'affichent pendant quelques secondes : c'est normal tant que la localisation n'a pas publié sa première position.
+- Vérifier que les serveurs du robot sont actifs :
+
+  ```shell
+  ros2 lifecycle get /minipock_0/bt_navigator
+  ```
+
+  La réponse attendue est `active [3]`. Même chose pour `/minipock_0/amcl` et `/map_server`.
+- Sur le robot réel, vérifier que `odom` et `scan` arrivent : `ros2 topic hz /minipock_0/scan` doit donner environ 10 Hz.
+
+## Un robot n'apparaît pas dans RViz
+
+La configuration RViz fournie n'affiche que `minipock_0` et `minipock_1`. Un robot d'un autre nom tourne quand même, mais il faut ajouter ses affichages et ses outils dans RViz (voir [Plusieurs robots](./6-plusieurs-robots.md#décrire-la-flotte)).
+
+## La carte saute pendant la cartographie
+
+La cartographie et la navigation d'un même robot publient toutes deux la position du robot sur la carte. Lancer la cartographie seule, sans `sim.launch.py` ni `real.launch.py` (voir [Cartographier son espace](./4-cartographier.md)).
+
+## La carte enregistrée n'est pas la bonne
+
+`map_saver_cli` lit `/map` par défaut, qui est la carte de la navigation. La carte de Cartographer est sur `/<namespace>/map` : la donner avec `-t /minipock_0/map`.
