@@ -34,16 +34,17 @@ La source du schéma est `img/architecture/architecture.html` dans le dépôt de
 Un launch d'entrée par mode lit le fichier de flotte une seule fois, puis inclut des launches par robot qui ne prennent que des arguments simples. Chaque launch par robot se lance aussi seul, ce qui sert pour la cartographie et pour déboguer un robot.
 
 ```text
-minipock_bringup/launch/sim.launch.py      config, rviz, headless
+minipock_bringup/launch/sim.launch.py      config, slam, rviz, headless
 ├── minipock_gz/launch/world.launch.py      world, headless
 ├── localisation de la flotte : map_server, lifecycle_manager_map, une AMCL par robot
+│   (avec slam:=true : Cartographer à la place, voir Cartographie)
 ├── pour chaque robot :
 │   ├── minipock_description/launch/description.launch.py   namespace, mode, use_sim_time, sim_index
 │   ├── minipock_gz/launch/robot.launch.py                  namespace, x, y, yaw
 │   └── minipock_navigation2/launch/robot.launch.py         namespace, params_file, use_sim_time
 └── RViz (si rviz:=true)
 
-minipock_bringup/launch/real.launch.py     config, rviz
+minipock_bringup/launch/real.launch.py     config, slam, rviz
 ├── agent micro-ROS (UDP, port 8888, un pour la flotte)
 ├── localisation de la flotte
 ├── pour chaque robot :
@@ -65,7 +66,9 @@ Sur le robot réel, le firmware publie `odom_raw` (pose seule) et `scan_raw` par
 - `scan` : le message reçu, horodatage gardé, frame remplacée par `<ns>/lidar_link` (le firmware envoie encore `lds_01_link`) ; un scan dont `angle_max` n'est pas supérieur à `angle_min` est jeté ;
 - la transformation `<ns>/odom → <ns>/base_footprint`, dont il est le seul publieur.
 
-En simulation, les plugins Gazebo du robot publient directement `odom`, `scan`, `joint_states` et la transformation `<ns>/odom → <ns>/base_footprint`, que le pont du robot amène côté ROS.
+L'`Odometry` publiée porte des covariances diagonales modestes et non nulles (environ 3 cm et 0,1 rad d'écart type), choisies faute de mesure sur le robot : une covariance nulle serait lue comme une odométrie parfaite par les nœuds qui la pondèrent. Quand les horodatages du firmware n'avancent pas, la vitesse reste nulle et le nœud avertit au plus une fois toutes les 5 s que l'horloge du firmware n'est pas synchronisée.
+
+En simulation, les plugins Gazebo du robot publient directement `odom`, `scan`, `joint_states` et la transformation `<ns>/odom → <ns>/base_footprint`, que le pont du robot amène côté ROS. Le pont publie `odom` et `scan` en QoS capteur, comme le robot réel.
 
 ### Chaîne de commande
 
@@ -80,6 +83,8 @@ controller_server, behavior_server → cmd_vel_nav → velocity_smoother → cmd
 ### Localisation
 
 Un seul `map_server`, dans le namespace racine, publie la carte sur `/map` (frame `map`). Chaque robot a son AMCL dans son namespace, qui lit `/map` et publie `map → <ns>/odom`. Voir [Navigation](./6-navigation.md#organisation-par-robot).
+
+Avec `slam:=true`, le `map_server` et les AMCL ne sont pas lancés : Cartographer construit la carte, la publie sur `/map` et publie `map → <ns>/odom`. Ce mode n'accepte qu'un seul robot.
 
 ## Arbre TF
 
@@ -125,7 +130,7 @@ Les noms sont donnés pour un robot de namespace `<ns>`. Les nœuds de Nav2 ne s
 
 | Nœud | Lancé par | Entrées | Sorties |
 | --- | --- | --- | --- |
-| `/map_server` | `sim.launch.py`, `real.launch.py` | | `/map` (`nav_msgs/msg/OccupancyGrid`, transient local) |
+| `/map_server` | `sim.launch.py`, `real.launch.py` (absent avec `slam:=true`) | | `/map` (`nav_msgs/msg/OccupancyGrid`, transient local) |
 | `/lifecycle_manager_map` | idem | | active `map_server` |
 | `/micro_ros_agent` | `real.launch.py` | UDP, port 8888 | topics des robots réels |
 | `/ros_gz_bridge` | `minipock_gz/world.launch.py` | horloge Gazebo | `/clock` (`rosgraph_msgs/msg/Clock`) |
@@ -180,7 +185,7 @@ Les autres serveurs du conteneur (`bt_navigator`, `behavior_server`, `waypoint_f
 
 ### Cartographie
 
-Lancés à part, par `minipock_cartographer/launch/cartographer.launch.py`, sous le namespace du robot :
+Lancés par `minipock_cartographer/launch/cartographer.launch.py`, sous le namespace du robot : soit à la main, soit par `sim.launch.py` ou `real.launch.py` avec `slam:=true` (un seul robot). Dans ce second cas, la carte est publiée sur `/map` et non sur `/<ns>/map` (argument `map_topic`).
 
 | Nœud | Entrées | Sorties |
 | --- | --- | --- |

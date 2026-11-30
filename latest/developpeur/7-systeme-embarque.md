@@ -262,7 +262,7 @@ Renvoie un morceau de l'image.
 
 - `SUCCESS` (0) : opération réussie, ou rien à mettre à jour ;
 - `PARAMETER_NOT_DECLARED` (1) : paramètre `method` absent ;
-- `INVALID_METHOD` (2) : `method` n'est ni `latest` ni un tag existant ;
+- `INVALID_METHOD` (2) : `method` n'est ni `latest` ni un tag existant, ou le tag n'a pas la forme `vX.Y.Z` ;
 - `GITHUB_FETCH_ERROR` (3) : échec de lecture de la release sur GitHub ;
 - `NO_BIN_FILE` (4) : la release n'a pas de fichier `.bin` ;
 - `BIN_DOWNLOAD_ERROR` (5) : échec du téléchargement du `.bin` ;
