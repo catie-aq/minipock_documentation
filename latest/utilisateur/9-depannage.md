@@ -69,6 +69,8 @@ Fleet id 0 is not a string: quote it in the YAML (e.g. "0":)
 - Mettre les identifiants de robots entre guillemets (`"0":`).
 - Retirer les champs `bringup` et `use_sim_time` d'un fichier écrit pour une version 2.2.x.
 - Un fichier donné par son nom doit être installé dans `minipock_bringup/config` ; sinon, donner son chemin complet.
+- Les champs `world`, `map` et `rviz` doivent désigner des fichiers installés : le message `Fleet file field 'map': 'ma_carte' not found in …` liste les noms disponibles. Après l'ajout d'une carte, copier ses fichiers dans `minipock_navigation2` et recompiler.
+- Un chemin relatif dans `nav2_params` se lit depuis le dossier du fichier de flotte.
 
 Liste des messages dans [Configuration de flotte](../developpeur/4-configuration-de-flotte.md#validation).
 
@@ -100,14 +102,22 @@ Au lancement, chaque robot est supposé être à la position de départ du fichi
   La réponse attendue est `active [3]`. Même chose pour `/minipock_0/amcl` et `/map_server`.
 - Sur le robot réel, vérifier que `odom` et `scan` arrivent : `ros2 topic hz /minipock_0/scan` doit donner environ 10 Hz.
 
+## Mon nœud ne reçoit rien sur `scan` ou `odom`
+
+`scan` et `odom` sont publiés en best effort (QoS capteur), en simulation comme sur le robot réel. Un abonné qui demande la fiabilité (reliable) ne reçoit rien d'un tel publieur. Dans un nœud rclpy, s'abonner avec `qos_profile_sensor_data` ; dans un affichage RViz, choisir `Best Effort` dans la rubrique Reliability de l'affichage.
+
 ## Un robot n'apparaît pas dans RViz
 
 La configuration RViz fournie n'affiche que `minipock_0` et `minipock_1`. Un robot d'un autre nom tourne quand même, mais il faut ajouter ses affichages et ses outils dans RViz (voir [Plusieurs robots](./6-plusieurs-robots.md#décrire-la-flotte)).
 
 ## La carte saute pendant la cartographie
 
-La cartographie et la navigation d'un même robot publient toutes deux la position du robot sur la carte. Lancer la cartographie seule, sans `sim.launch.py` ni `real.launch.py` (voir [Cartographier son espace](./4-cartographier.md)).
+Cartographer et l'AMCL d'un même robot publient tous deux la position du robot sur la carte. Pour cartographier, utiliser `slam:=true` (qui n'active pas l'AMCL), ou lancer Cartographer seul, sans `sim.launch.py` ni `real.launch.py` (voir [Cartographier son espace](./4-cartographier.md)).
+
+## `slam:=true` s'arrête sur une erreur
+
+Le message `slam:=true maps with a single robot, the fleet has 2 (…): use a fleet file with one robot` indique que le fichier de flotte compte plusieurs robots. Utiliser un fichier d'un seul robot.
 
 ## La carte enregistrée n'est pas la bonne
 
-`map_saver_cli` lit `/map` par défaut, qui est la carte de la navigation. La carte de Cartographer est sur `/<namespace>/map` : la donner avec `-t /minipock_0/map`.
+`map_saver_cli` lit `/map` par défaut. Avec `slam:=true`, c'est la carte de Cartographer ; en navigation normale, c'est la carte déjà chargée. Avec les launches d'un robot, la carte de Cartographer est sur `/<namespace>/map` : la donner avec `-t /minipock_0/map`.

@@ -5,9 +5,40 @@ sidebar_position: 4
 
 La cartographie (SLAM, localisation et cartographie simultanées) construit une carte de l'espace à partir du LiDAR et de l'odométrie pendant qu'on déplace le robot. MiniPock utilise Cartographer. La carte obtenue sert ensuite à la navigation.
 
-On cartographie avec un seul robot à la fois. Cartographer publie lui-même la position du robot sur la carte : il ne doit pas tourner en même temps que la navigation de ce robot, qui la publie aussi. La cartographie se lance donc avec les launches d'un robot, sans `sim.launch.py` ni `real.launch.py`.
+On cartographie avec un seul robot à la fois. Cartographer publie lui-même la position du robot sur la carte : il ne doit pas tourner en même temps que la localisation (AMCL) de ce robot, qui la publie aussi. Il y a deux façons de le lancer :
+
+- avec l'option `slam:=true` de `sim.launch.py` ou `real.launch.py`, qui lance en une commande le robot, Cartographer et la navigation sur la carte qui se construit ;
+- avec les launches d'un robot, un par terminal, sans `sim.launch.py` ni `real.launch.py` : c'est la cartographie seule, sans Nav2.
 
 Les commandes se lancent dans le conteneur, chacune dans son terminal, après `source /workspaces/install/setup.bash`. Les exemples utilisent le robot `minipock_0`.
+
+## Cartographier et naviguer avec `slam:=true`
+
+Le fichier de flotte ne doit déclarer qu'un robot : avec plusieurs, le launch s'arrête sur une erreur qui le dit. Exemple en simulation, avec un fichier `un_robot.yaml` :
+
+```yaml
+namespace: minipock_
+world: "empty_room_world"
+map: "empty_room_map"
+rviz: "fleet"
+fleet:
+  "0":
+    mode: differential
+    position: [2.5, -5.0]
+```
+
+```shell
+ros2 launch minipock_bringup sim.launch.py config:=/workspaces/minipock/un_robot.yaml slam:=true
+```
+
+Sur le robot réel, la commande est la même avec `real.launch.py` et un fichier d'un seul robot. Dans ce mode :
+
+- `map_server` et AMCL ne sont pas lancés : Cartographer construit la carte et la publie sur `/map`, et Nav2 navigue sur cette carte pendant qu'elle grandit ;
+- le champ `map` du fichier de flotte est ignoré ;
+- le repère `map` part de la position de départ du robot, pas de l'origine du monde : un but se donne dans ce repère ;
+- la fenêtre RViz propre à Cartographer n'est pas ouverte : la carte se voit dans le RViz du launch d'entrée (`rviz:=true`, actif par défaut en simulation, à demander en réel).
+
+Pour sauvegarder la carte, voir [Sauvegarder la carte](#sauvegarder-la-carte).
 
 ## Lancer la cartographie sur le robot réel
 
@@ -82,7 +113,7 @@ Options de `cartographer.launch.py` :
 
 ## Sauvegarder la carte
 
-Une fois la zone couverte, et sans arrêter Cartographer, la carte s'enregistre avec l'outil `map_saver_cli` du paquet `nav2_map_server`. La carte du robot est publiée sur `/<namespace>/map` : il faut donner ce topic avec `-t`. En simulation :
+Une fois la zone couverte, et sans arrêter Cartographer, la carte s'enregistre avec l'outil `map_saver_cli` du paquet `nav2_map_server`. Avec les launches d'un robot, la carte est publiée sur `/<namespace>/map` : il faut donner ce topic avec `-t`. Avec `slam:=true`, elle est sur `/map`, le topic par défaut de l'outil. En simulation :
 
 ```shell
 ros2 run nav2_map_server map_saver_cli -t /minipock_0/map -f ma_carte --ros-args -p use_sim_time:=true

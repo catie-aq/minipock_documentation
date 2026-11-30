@@ -57,7 +57,7 @@ ros2 topic pub --once /minipock_1/initialpose geometry_msgs/msg/PoseWithCovarian
 
 - Dans RViz, choisir l'outil Nav2 Goal du robot concerné.
 - Cliquer sur la carte à l'endroit visé, puis faire glisser la flèche verte dans la direction que le robot doit avoir à l'arrivée. La base de la flèche donne la position (x, y), son orientation donne l'angle.
-- Le robot part dès que le but est posé. Il s'arrête à moins de 10 cm du but.
+- Le robot part dès que le but est posé. Il s'arrête à moins de 15 cm du but, avec un écart de cap d'au plus 0,15 rad.
 
 ![Navigation dans RViz](../../img/1887772889.png)
 
