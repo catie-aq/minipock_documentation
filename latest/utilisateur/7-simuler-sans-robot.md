@@ -37,6 +37,7 @@ Options :
 | Argument | Défaut | Rôle |
 | --- | --- | --- |
 | `config` | `minipocks.yaml` | fichier de flotte : chemin d'un fichier, ou nom d'un fichier fourni |
+| `slam` | `false` | `true` : Cartographer construit la carte à la place de la carte du fichier de flotte (un seul robot, voir [Cartographier son espace](./4-cartographier.md#cartographier-et-naviguer-avec-slamtrue)) |
 | `rviz` | `true` | ouvrir RViz |
 | `headless` | `false` | lancer Gazebo sans fenêtre |
 
@@ -54,7 +55,7 @@ Le monde et la carte se choisissent dans le fichier de flotte (champs `world` et
 | --- | --- | --- |
 | `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, monde par défaut |
 | `empty_room_world` | `empty_room_map` | salle vide |
-| `minipock_world` | non identifiée | monde de base |
+| `minipock_world` | aucune | ancien monde, qui charge ses modèles depuis Internet : il demande un accès réseau |
 
 Pour changer de monde, copier `minipocks.yaml`, modifier `world`, `map` et les positions de départ (elles doivent tomber dans une zone libre du nouveau monde), puis lancer avec ce fichier :
 
@@ -98,7 +99,7 @@ En rendu logiciel, le LiDAR simulé est calculé par le processeur : avec deux r
 
 ## Utiliser la simulation
 
-Une fois la simulation lancée, les autres outils se lancent comme pour un robot réel : [Piloter le robot](./3-piloter-le-robot.md), [Naviguer](./5-naviguer.md). Pour cartographier un monde, la cartographie se lance robot par robot, sans `sim.launch.py` : voir [Cartographier son espace](./4-cartographier.md#lancer-la-cartographie-en-simulation).
+Une fois la simulation lancée, les autres outils se lancent comme pour un robot réel : [Piloter le robot](./3-piloter-le-robot.md), [Naviguer](./5-naviguer.md). Pour cartographier un monde, utiliser `slam:=true` avec une flotte d'un seul robot, ou lancer la cartographie robot par robot, sans `sim.launch.py` : voir [Cartographier son espace](./4-cartographier.md).
 
 Un outil lancé à part pendant la simulation doit suivre l'horloge de Gazebo, avec `--ros-args -p use_sim_time:=true` (les téléopérations n'en ont pas besoin).
 
