@@ -20,7 +20,7 @@ MiniPock tient dans quatre dépôts aux règles de livraison différentes : les 
 
 1. Créer une branche depuis `main`.
 2. Faire les modifications, avec leurs tests, et mettre à jour `CLAUDE.md` si une commande, un launch, un argument, un emplacement de fichier ou une convention change.
-3. Ouvrir une PR vers `main`. La CI lance pre-commit, puis la compilation et les tests des paquets dans l'image ROS.
+3. Avant de pousser, `scripts/gate.sh` rejoue la CI en local sur un commit (voir [Environnement de développement](./2-environnement-de-dev.md#tests)). Ouvrir une PR vers `main` : la CI lance pre-commit, la compilation et les tests des paquets dans l'image ROS, puis le test d'intégration de simulation sur un runner GPU.
 4. Une fois la CI verte, fusionner la PR en rebase : c'est la seule méthode permise sur `main`, qui garde un historique linéaire. La relecture n'est pas obligatoire.
 
 Une modification qui touche le contrat avec le firmware (topics, types, frames, services, voir [Système embarqué et contrat firmware](./7-systeme-embarque.md#contrat-micro-ros)) demande la modification correspondante dans le dépôt firmware. La CI de `minipock` ne voit pas le robot réel.
@@ -43,7 +43,7 @@ Quelques règles, que vérifie la page qualité du site :
 
 Les numéros de version suivent [SemVer](https://semver.org/). La version de référence est celle de `minipock/package.xml`.
 
-1. Sur une branche, mettre la nouvelle version dans `minipock/package.xml` et dans les autres `package.xml` et `setup.py` du dépôt : tous les paquets portent la même version, et un test le vérifie.
+1. Sur une branche, mettre la nouvelle version dans `minipock/package.xml` et dans les autres `package.xml` et `setup.py` du dépôt : tous les paquets portent la même version, sauf `minipock_fleet_adapter` et `minipock_msgs`, et un test le vérifie.
 2. Dans `CHANGELOG.md`, renommer la section `Unreleased` au nom de la version, avec le lien vers sa release.
 3. Ouvrir la PR (commit `chore(release): bump version to X.Y.Z`) et la fusionner une fois la CI verte.
 4. Au push sur `main`, le workflow de tag lit la version de `minipock/package.xml`. Si elle est nouvelle, il crée le tag `X.Y.Z` et une release en brouillon. Relire la release et la publier sur GitHub.

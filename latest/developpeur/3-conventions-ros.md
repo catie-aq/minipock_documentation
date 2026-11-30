@@ -47,15 +47,14 @@ Simulation et robot réel exposent les mêmes topics, avec les mêmes types et l
 | `/<ns>/scan` | `sensor_msgs/msg/LaserScan` | `<ns>/lidar_link` | pont Gazebo | `raw_data_transformer` |
 | `/<ns>/joint_states` | `sensor_msgs/msg/JointState` | | pont Gazebo | `joint_state_publisher` (roues immobiles) |
 | `/<ns>/robot_description` | `std_msgs/msg/String` | | `robot_state_publisher` | idem |
-| `/map` | `nav_msgs/msg/OccupancyGrid` | `map` | `map_server` | idem |
+| `/map` | `nav_msgs/msg/OccupancyGrid` | `map` | `map_server` (Cartographer avec `slam:=true`) | idem |
 
 `cmd_vel` est un `Twist` sans horodatage. Un robot différentiel ignore `linear.y` ; un robot holonome l'utilise.
 
 QoS :
 
-- En réel, `raw_data_transformer` s'abonne à `odom_raw` et `scan_raw` et publie `odom` et `scan` en QoS capteur (`qos_profile_sensor_data` : best effort, faible profondeur), adapté au Wi-Fi.
-- En simulation, le pont Gazebo publie `odom` et `scan` en reliable (profil par défaut de `ros_gz_bridge`).
-- Un abonné à `odom` ou `scan` doit donc s'abonner en best effort pour recevoir les deux : un abonné reliable ne reçoit rien d'un publieur best effort. AMCL, par exemple, lit `scan` en best effort.
+- `odom` et `scan` sont publiés en QoS capteur (`SENSOR_DATA` : best effort, volatile, profondeur 5), en simulation comme en réel. En réel, `raw_data_transformer` s'abonne à `odom_raw` et `scan_raw` et les republie ainsi, ce qui convient au Wi-Fi. En simulation, le pont `ros_gz_bridge` du robot est configuré par un fichier YAML généré au lancement, car les arguments en ligne de commande du pont ne portent pas de QoS.
+- Un abonné à `odom` ou `scan` doit donc accepter un publieur best effort : un abonné reliable ne reçoit rien d'un publieur best effort. En simulation, ce point a été vérifié pour AMCL, les deux costmaps, `collision_monitor`, `controller_server`, `bt_navigator` et `cartographer_node`, tous abonnés en best effort.
 - `/map` et `robot_description` sont publiés en transient local : un abonné qui arrive après coup reçoit la dernière valeur.
 
 ## Temps simulé
@@ -77,10 +76,14 @@ Les arguments booléens des launches sont convertis avec `ParameterValue(..., va
 | Launch | Argument | Défaut | Rôle |
 | --- | --- | --- | --- |
 | `minipock_bringup sim.launch.py` | `config` | `minipocks.yaml` | fichier de flotte : chemin, ou nom d'un fichier de `minipock_bringup/config` |
+| | `slam` | `false` | `true` : Cartographer construit la carte à la place du `map_server` et des AMCL ; un seul robot dans la flotte |
 | | `rviz` | `true` | lancer RViz avec la configuration `rviz` du fichier de flotte |
 | | `headless` | `false` | Gazebo en serveur seul, sans interface, rendu sans écran |
 | `minipock_bringup real.launch.py` | `config` | `minipocks_real.yaml` | fichier de flotte |
+| | `slam` | `false` | comme pour `sim.launch.py` |
 | | `rviz` | `false` | lancer RViz |
+
+Avec `slam:=true`, le champ `map` du fichier de flotte est ignoré, et une flotte de plusieurs robots arrête le launch avec une erreur qui le dit (`slam:=true maps with a single robot, the fleet has 2 (…): use a fleet file with one robot`). Cartographer publie alors la carte sur `/map` : voir [Navigation](./6-navigation.md#mode-slam).
 
 ### Launches par robot
 
@@ -89,11 +92,11 @@ Ils sont inclus par les launches d'entrée, et se lancent aussi seuls (cartograp
 | Launch | Arguments (défaut) | Lance |
 | --- | --- | --- |
 | `minipock_description description.launch.py` | `namespace` (`minipock_0`), `mode` (`differential`), `use_sim_time` (`false`), `sim_index` (`0`) | `robot_state_publisher` avec l'URDF généré par xacro |
-| `minipock_gz world.launch.py` | `world` (`minipock_world`), `headless` (`false`) | Gazebo et le pont d'horloge |
+| `minipock_gz world.launch.py` | `world` (`office`), `headless` (`false`) | Gazebo et le pont d'horloge |
 | `minipock_gz robot.launch.py` | `namespace` (`minipock_0`), `x`, `y`, `yaw` (`0.0`) | apparition du robot depuis `/<ns>/robot_description`, pont du robot |
 | `minipock_bringup robot.launch.py` | `namespace` (`minipock_0`), `use_sim_time` (`false`) | `raw_data_transformer` et `joint_state_publisher` (robot réel) |
 | `minipock_navigation2 robot.launch.py` | `namespace` (`minipock_0`), `params_file` (obligatoire), `use_sim_time` (`false`), `autostart` (`true`), `use_composition` (`true`) | serveurs Nav2 du robot, sans la localisation |
-| `minipock_cartographer cartographer.launch.py` | `namespace` (`minipock_0`), `use_sim_time` (`false`), `resolution` (`0.05`), `start_rviz` (`true`) | Cartographer pour un robot, carte sur `/<ns>/map` |
+| `minipock_cartographer cartographer.launch.py` | `namespace` (`minipock_0`), `use_sim_time` (`false`), `resolution` (`0.05`), `map_topic` (`map`), `start_rviz` (`true`) | Cartographer pour un robot, carte sur `/<ns>/map` (`map_topic` relatif) ou sur le topic donné (`/map` en mode SLAM) |
 
 `sim_index` est le rang du robot dans la flotte simulée (0 à 17). Il sert à cacher à chaque LiDAR simulé le boîtier de son propre robot ; `sim.launch.py` le fixe et refuse une flotte de plus de 18 robots. Il n'a pas d'effet en réel.
 

@@ -13,15 +13,15 @@ Les mondes sont dans `minipock_gz/worlds/` et se désignent par leur nom de fich
 
 | Monde | Carte | Description |
 | --- | --- | --- |
-| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, tirés du monde `husarion_office` de Husarion ; monde de `minipocks.yaml` |
-| `empty_room_world` | `empty_room_map` | salle vide, utilisée aussi par la démonstration Open-RMF |
-| `minipock_world` | non identifiée | monde par défaut de `world.launch.py` lancé seul |
+| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, tirés du monde `husarion_office` de Husarion ; monde de `minipocks.yaml` et monde par défaut de `world.launch.py` lancé seul |
+| `empty_room_world` | `empty_room_map` | salle vide, utilisée aussi par la démonstration Open-RMF et par le banc de buts |
+| `minipock_world` | aucune | ancien monde : il charge ses modèles depuis Fuel, donc demande un accès réseau, et n'est plus le défaut |
 
 ![Monde office dans Gazebo](../../img/simulation/office_perspective.jpg)
 
 `world.launch.py` ajoute lui-même à `GZ_SIM_RESOURCE_PATH` les dossiers `worlds` et `models` de `minipock_gz` et le dossier de partage de `minipock_description` : le lancement ne dépend pas du `.bashrc` de l'image.
 
-Le monde `office` ne télécharge rien : tous ses modèles sont copiés dans `minipock_gz/models/`. L'origine et la licence de chaque modèle sont dans `minipock_gz/worlds/ATTRIBUTION.md`, et le test `minipock_gz/test/test_office_world.py` vérifie que tout modèle utilisé y figure et qu'aucune URI Fuel (`https://fuel...`) ne reste dans le monde.
+Le monde `office` ne télécharge rien : tous ses modèles sont copiés dans `minipock_gz/models/`. L'origine et la licence de chaque modèle sont dans `minipock_gz/worlds/ATTRIBUTION.md`, et le test `minipock_gz/test/test_office_world.py` vérifie que tout modèle utilisé y figure et qu'aucune URI Fuel (`https://fuel...`) ne reste dans le monde. Le test `test_worlds.py` fait la même vérification pour `empty_room_world` et refuse tout chemin absolu dans un monde.
 
 ### Ajouter un monde
 
@@ -52,8 +52,8 @@ uv run minipock_gz/scripts/world_to_map.py --world minipock_gz/worlds/office.sdf
 `minipock_gz/launch/robot.launch.py` fait apparaître un robot dans le monde en cours :
 
 - `ros_gz_sim create` lit l'URDF sur `/<ns>/robot_description` (publié par `robot_state_publisher`, lancé par `description.launch.py`) et Gazebo le convertit lui-même en modèle ;
-- le modèle s'appelle `<ns>` et apparaît en (`x`, `y`, 0,05 m), tourné de `yaw` ;
-- un `parameter_bridge` nommé `<ns>_bridge` relie les topics du robot.
+- le modèle s'appelle `<ns>` et apparaît en (`x`, `y`, 0,1 m), tourné de `yaw` : l'origine du modèle est à la hauteur de `base_link`, soit 2,5 mm au-dessus du plan de contact des roues. Plus bas, les roues et le châssis démarrent dans le maillage du sol et y restent enfoncés ;
+- un `parameter_bridge` nommé `<ns>_bridge` relie les topics du robot ; il lit un fichier de configuration YAML généré au lancement (voir [Ponts ROS-Gazebo](#ponts-ros-gazebo)).
 
 `description.launch.py` doit donc être lancé avant ou avec `robot.launch.py`, dans le même namespace.
 
@@ -94,9 +94,11 @@ L'origine du capteur est à l'intérieur du maillage du LD19. Pour qu'un LiDAR n
 | | `/model/<ns>/tf` | `/tf` | `tf2_msgs/msg/TFMessage` | Gazebo vers ROS |
 | | `<ns>/cmd_vel` | `/<ns>/cmd_vel` | `geometry_msgs/msg/Twist` | ROS vers Gazebo |
 
-Le pont TF n'apporte que `<ns>/odom → <ns>/base_footprint` ; les autres transformations du robot viennent de `robot_state_publisher`. Les ponts publient en QoS reliable, alors que `raw_data_transformer` publie en best effort sur le robot réel (voir [Conventions ROS](./3-conventions-ros.md#topics-et-qos)).
+Le pont TF n'apporte que `<ns>/odom → <ns>/base_footprint` ; les autres transformations du robot viennent de `robot_state_publisher`.
 
-Les ponts sont décrits par la classe `Bridge` de `minipock_gz/minipock_gz/bridge.py` et construits par `minipock_gz/minipock_gz/bridges.py`. Pour vérifier les topics Gazebo existants :
+`odom` et `scan` sont publiés en QoS capteur (`SENSOR_DATA` : best effort, volatile, profondeur 5), comme `raw_data_transformer` sur le robot réel (voir [Conventions ROS](./3-conventions-ros.md#topics-et-qos)). Les autres ponts gardent le profil par défaut de `ros_gz_bridge`. Le pont d'un robot est configuré par un fichier YAML, parce que l'API de `ros_gz_bridge` (Jazzy) accepte un champ `qos_profile` par pont dans ce fichier mais pas dans les arguments en ligne de commande. Le pont d'horloge `/clock`, lui, est lancé avec des arguments.
+
+Les ponts sont décrits par la classe `Bridge` de `minipock_gz/minipock_gz/bridge.py` ; `minipock_gz/minipock_gz/bridges.py` les construit et écrit le fichier de configuration (`write_config`, dans `/tmp`). Pour vérifier les topics Gazebo existants :
 
 ```shell
 gz topic -l
