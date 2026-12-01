@@ -53,7 +53,7 @@ Le monde et la carte se choisissent dans le fichier de flotte (champs `world` et
 
 | Monde (`world`) | Carte (`map`) | Contenu |
 | --- | --- | --- |
-| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, monde par défaut |
+| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, monde par défaut ; les passages les plus étroits sont des portes de 0,65 m |
 | `empty_room_world` | `empty_room_map` | salle vide |
 | `minipock_world` | aucune | ancien monde, qui charge ses modèles depuis Internet : il demande un accès réseau |
 

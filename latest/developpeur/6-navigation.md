@@ -3,7 +3,7 @@ title: Navigation
 sidebar_position: 6
 ---
 
-La navigation s'appuie sur Nav2. Chaque robot a sa propre pile Nav2 sous son namespace (planification, contrôle, comportements, surveillance des collisions) et sa propre localisation AMCL, tandis que la carte est commune à la flotte. Les paramètres partent d'un fichier commun, complété par une surcouche par cinématique et, si besoin, par une surcouche propre à un robot.
+La navigation s'appuie sur Nav2. Chaque robot a sa propre pile Nav2 sous son namespace (planification, contrôle, comportements, surveillance des collisions) et sa propre localisation AMCL, tandis que la carte est commune à la flotte. Les paramètres partent d'un fichier commun, complété par une surcouche par cinématique, par un profil prudent sur le robot réel et, si besoin, par une surcouche propre à un robot.
 
 L'utilisation (position initiale, buts dans RViz) est décrite dans [Naviguer](../utilisateur/5-naviguer.md).
 
@@ -60,7 +60,8 @@ Les paramètres d'un robot sont fusionnés au lancement par `minipock_bringup.na
 
 1. `minipock_navigation2/param/common.yaml` : tout ce qui ne dépend pas de la cinématique ;
 2. la surcouche de la cinématique, `differential.yaml` ou `holonomic.yaml` ;
-3. la surcouche du robot, si le champ `nav2_params` du fichier de flotte en donne une.
+3. sur le robot réel seulement, le profil prudent `real_differential.yaml` ou `real_holonomic.yaml` (voir [Profil prudent du robot réel](#profil-prudent-du-robot-réel)) ;
+4. la surcouche du robot, si le champ `nav2_params` du fichier de flotte en donne une.
 
 Règles de fusion :
 
@@ -96,15 +97,15 @@ Conventions du fichier :
 | Lissage du chemin | `SimpleSmoother` |
 | Velocity smoother | boucle ouverte (`OPEN_LOOP`), 20 Hz |
 | Collision monitor | polygone `FootprintApproach` : ralentit pour rester à plus de 1,2 s d'une collision |
-| Empreinte | cercle de 0,17 m de rayon, gonflement 0,45 m |
-| Costmap locale | 3 m sur 3 m, 5 cm, couche d'obstacles 2D sur le scan |
+| Empreinte | cercle de 0,17 m de rayon, gonflement de 0,6 m (`cost_scaling_factor` 8) |
+| Costmap locale | 4 m sur 4 m (7 m sur 7 m pour l'holonome), 5 cm, couche d'obstacles 2D sur le scan |
 | Costmap globale | couche statique sur `/map`, couche d'obstacles, gonflement |
-| AMCL | 500 à 2000 particules, portée laser 12 m, `likelihood_field`, les 132 points du scan (`max_beams`), `alpha4` à 0,02 |
+| AMCL | 500 à 2000 particules, portée laser 12 m, les 132 points du scan (`max_beams`), `alpha4` à 0,02 ; en simulation `likelihood_field_prob` et `sigma_hit` 0,1 (voir [Réglage](#réglage)) |
 | Tolérance d'arrivée | 0,15 m et 0,15 rad |
 
 Le velocity smoother est en boucle ouverte : ses limites s'appliquent à partir de la dernière commande envoyée. En boucle fermée, sa sortie part de la vitesse mesurée et ne borne que sa variation, sans jamais la ramener sous `max_velocity` : un à-coup de l'odométrie irait droit dans `cmd_vel`. C'est ce qui arrivait avec l'odométrie du robot holonome simulé, dont le plugin Gazebo publie une vitesse angulaire d'environ 62 rad/s pendant 0,1 s à chaque passage du cap par -2π/3, et le robot recevait jusqu'à 50 rad/s.
 
-`amcl.alpha4` (bruit de translation par radian de rotation, appliqué dans les deux modèles de mouvement) vaut 0,02 au lieu de 0,2 : avec la valeur par défaut, quelques tours sur place laissaient l'estimation à 0,15 à 0,25 m de la position réelle en simulation, et 0,09 m au plus après réglage. La tolérance d'arrivée de 0,15 m reste au-dessus de cette erreur. Ces deux valeurs viennent de la simulation (odométrie exacte) : à vérifier sur le robot réel, dont les roues glissent en rotation.
+`amcl.alpha4` (bruit de translation par radian de rotation, appliqué dans les deux modèles de mouvement) vaut 0,02 au lieu de 0,2 : avec la valeur par défaut, quelques tours sur place laissaient l'estimation à 0,15 à 0,25 m de la position réelle en simulation, et 0,09 m au plus après réglage. La tolérance d'arrivée de 0,15 m reste au-dessus de cette erreur. Ces deux valeurs viennent de la simulation (odométrie exacte) : à vérifier sur le robot réel, dont les roues glissent en rotation. Le profil du robot réel garde pourtant `alpha4` à 0,02, les autres bruits d'odométrie y revenant à 0,2.
 
 `controller_server.min_y_velocity_threshold` vaut 0,001 : la valeur par défaut de Nav2 (0,5) annulerait la vitesse latérale lue dans l'odométrie du robot holonome.
 
@@ -115,11 +116,13 @@ Les bornes d'accélération de MPPI sont symétriques (`ax_min = -ax_max`, `ay_m
 | Paramètre | `differential.yaml` | `holonomic.yaml` |
 | --- | --- | --- |
 | Modèle de mouvement de l'AMCL | `DifferentialMotionModel` | `OmniMotionModel` |
-| Modèle de MPPI | `DiffDrive`, `vy_max` 0 | `Omni`, `vy_max` 0,5 m/s |
-| Vitesses max du velocity smoother (x, y, rotation) | 0,5 ; 0 ; 1,5 | 0,5 ; 0,5 ; 1,5 |
-| Vitesses min | -0,25 ; 0 ; -1,5 | -0,25 ; -0,5 ; -1,5 |
+| Modèle de MPPI | `DiffDrive`, `vy_max` 0 | `Omni`, `vx_max` et `vy_max` 0,75 m/s, `wz_max` 2,0 rad/s |
+| Vitesses max du velocity smoother (x, y, rotation) | 0,5 ; 0 ; 1,5 | 0,75 ; 0,75 ; 2,0 |
+| Vitesses min | -0,25 ; 0 ; -1,5 | -0,25 ; -0,75 ; -2,0 |
 | Accélérations max | 0,7 ; 0 ; 3,0 | 0,7 ; 0,7 ; 3,0 |
 | Décélérations max | -1,5 ; 0 ; -3,0 | -1,5 ; -1,5 ; -3,0 |
+| Costmap locale | 4 m sur 4 m | 7 m sur 7 m |
+| Échantillonnage de MPPI (`vx_std`, `vy_std`) | 0,2 ; 0,2 (commun) | 0,3 ; 0,3 |
 
 ### Surcouche d'un robot
 
@@ -143,23 +146,37 @@ velocity_smoother:
 
 ## Limites du robot réel
 
-Le firmware de la stack moteur (`minipock_mbed-rbdc`) borne les consignes. Les paramètres Nav2 restent en dessous, avec des valeurs de départ prudentes :
+Le firmware de la stack moteur (`minipock_mbed-rbdc`) borne les consignes. Les paramètres Nav2 restent en dessous, en simulation comme avec le profil du robot réel :
 
-| Grandeur | Limite du firmware | Valeur dans Nav2 |
-| --- | --- | --- |
-| Vitesse linéaire | 2 m/s | 0,5 m/s en avant, 0,25 m/s en arrière ; 0,5 m/s en latéral (holonome) |
-| Accélération linéaire | 0,7 m/s² | 0,7 m/s² |
-| Décélération linéaire | 3,4 m/s² | 1,5 m/s² dans le velocity smoother, 0,7 m/s² dans MPPI |
-| Vitesse angulaire | 3π rad/s (9,42) | 1,5 rad/s |
-| Accélération angulaire | π rad/s² (3,14) | 3,0 rad/s² |
+| Grandeur | Limite du firmware | Simulation | Profil du robot réel |
+| --- | --- | --- | --- |
+| Vitesse linéaire | 2 m/s | 0,5 m/s en différentiel, 0,75 m/s en x et en y en holonome ; marche arrière 0,25 m/s | 0,3 m/s ; marche arrière 0,25 m/s en holonome, 0,15 m/s en différentiel |
+| Accélération linéaire | 0,7 m/s² | 0,7 m/s² | 0,5 m/s² |
+| Décélération linéaire | 3,4 m/s² | 1,5 m/s² dans le velocity smoother, 0,7 m/s² dans MPPI | 1,5 m/s² dans le velocity smoother, 0,5 m/s² dans MPPI |
+| Vitesse angulaire | 3π rad/s (9,42) | 1,5 rad/s en différentiel, 2,0 rad/s en holonome | 1,0 rad/s |
+| Accélération angulaire | π rad/s² (3,14) | 3,0 rad/s² | 3,0 rad/s² |
 
 MPPI (`vx_max`, `vx_min`, `vy_max`, `wz_max`, `ax_max`, `ax_min`, `ay_max`, `ay_min`, `az_max`), le velocity smoother et le behavior server (`max_rotational_vel`, `rotational_acc_lim`) partagent ces valeurs. Le test `test_limits_within_robot_capabilities` vérifie qu'aucune ne dépasse les limites du firmware, et `test_controller_and_smoother_agree` que contrôleur et velocity smoother s'accordent. Si le firmware change ses limites, mettre à jour les constantes en tête de `minipock_bringup/test/test_nav2_params.py`.
 
 La géométrie différentielle de la simulation (entraxe 0,328 m, rayon de roue 0,0355 m) reprend celle du firmware.
 
+### Profil prudent du robot réel
+
+`real.launch.py` applique à chaque robot le profil `real_differential.yaml` ou `real_holonomic.yaml` de `minipock_navigation2/param`, entre la surcouche de la cinématique et le `nav2_params` du fichier de flotte. C'est une couche fixe : une flotte réelle dont le fichier ne donne pas de `nav2_params` reçoit donc les valeurs prudentes, et `sim.launch.py` ne l'applique jamais. Le `nav2_params` d'un robot reste disponible pour un réglage par robot.
+
+La raison tient au firmware : il garde la dernière consigne de vitesse quand les commandes cessent (perte du Wi-Fi, plantage du PC). Rien n'arrête alors le robot qu'une nouvelle commande, et chaque seconde de coupure le laisse 0,3 m et 1 rad plus loin. D'où :
+
+- 0,3 m/s en x (et en y pour l'holonome), marche arrière à 0,25 m/s en holonome et 0,15 m/s en différentiel ;
+- 1,0 rad/s en rotation, 0,5 m/s² d'accélération ;
+- un collision monitor qui regarde 2 s devant, au lieu de 1,2 s.
+
+Aucune borne, marche arrière comprise, ne dépasse celle de la simulation.
+
+L'AMCL du profil réel garde les valeurs d'avant le réglage en simulation : `likelihood_field`, `sigma_hit` 0,2, `alpha1`, `alpha2`, `alpha3` et `alpha5` à 0,2, mise à jour tous les 0,25 m ou 0,2 rad. Le réglage de la simulation suppose une odométrie exacte et un LiDAR peu bruité ; les roues réelles glissent, le LD19 est plus bruité et la carte de Cartographer est moins propre. Ces valeurs, comme les vitesses, restent à régler sur le robot.
+
 ## Réglage
 
-Le réglage de la navigation passe par les couches de paramètres décrites plus haut, et se mesure avec un banc de buts en simulation.
+Le réglage de la navigation passe par les couches de paramètres décrites plus haut, et se mesure avec un banc de buts en simulation, avec la vérité terrain de Gazebo.
 
 ### Où changer un paramètre
 
@@ -167,6 +184,7 @@ Le réglage de la navigation passe par les couches de paramètres décrites plus
 | --- | --- |
 | Valeur commune à tous les robots | `minipock_navigation2/param/common.yaml` |
 | Valeur propre à une cinématique | `differential.yaml` ou `holonomic.yaml` |
+| Valeur propre au robot réel | `real_differential.yaml` ou `real_holonomic.yaml` |
 | Valeur propre à un robot, sans toucher aux fichiers livrés | surcouche donnée par `nav2_params` dans le fichier de flotte |
 
 La surcouche d'un robot ne contient que les clés à changer, avec la structure de `common.yaml` (voir [Surcouche d'un robot](#surcouche-dun-robot)). Pour ralentir le seul `minipock_1` :
@@ -191,17 +209,50 @@ fleet:
     nav2_params: "ralentir.yaml"
 ```
 
-Les listes se remplacent en entier, et les limites de MPPI, du velocity smoother et du behavior server doivent rester cohérentes entre elles et sous celles du firmware (voir [Limites du robot réel](#limites-du-robot-réel)). Le fichier rendu, avec les marqueurs remplacés, permet de vérifier ce que le robot reçoit (voir [Paramètres](#paramètres)).
+Les couches s'empilent dans l'ordre commun, cinématique, profil réel (robot réel seulement), puis surcouche du fichier de flotte : la dernière gagne. Les listes se remplacent en entier, et les limites de MPPI, du velocity smoother et du behavior server doivent rester cohérentes entre elles et sous celles du firmware (voir [Limites du robot réel](#limites-du-robot-réel)). Le fichier rendu, avec les marqueurs remplacés, permet de vérifier ce que le robot reçoit (voir [Paramètres](#paramètres)).
+
+### Réglage de la simulation
+
+Ces valeurs ont été réglées sur le monde `office`, pour que les deux robots franchissent ses portes (0,65 à 0,95 m de large, pour un robot de 0,34 m) sans toucher les murs. Elles valent pour la simulation seulement.
+
+Inflation des costmaps : `cost_scaling_factor` 8 et `inflation_radius` 0,6 m, au lieu de 3 et 0,45 m. Au centre d'une porte de 0,65 à 0,70 m, le coût passe d'environ 150 à environ 60, et MPPI ne s'arrête plus devant les passages étroits.
+
+AMCL, en simulation seulement : `likelihood_field_prob`, `sigma_hit` 0,1, mises à jour tous les 0,1 m ou 0,1 rad, bruits d'odométrie (`alpha1`, `alpha2`, `alpha3`, `alpha5`) à 0,05. Le modèle `likelihood_field` de Nav2 additionne les vraisemblances des faisceaux au lieu de les multiplier : une particule décalée garde presque tout son poids, et l'estimation dérivait jusqu'à 1 m dans le couloir ouest du bureau. Après réglage, l'erreur de localisation reste sous 0,07 m.
+
+Vitesses par cinématique :
+
+| Cinématique | Vitesse | Raison |
+| --- | --- | --- |
+| Holonome | 0,75 m/s en x et en y, 2,0 rad/s, `vx_std` et `vy_std` 0,3 | avec `vx_std` 0,2, MPPI ne commandait jamais plus de 0,53 m/s quel que soit `vx_max` ; la distance d'arrêt à 0,75 m/s (0,66 m) reste sous la portée où les rayons du LD19 sont à moins de 5 cm l'un de l'autre |
+| Différentiel | 0,5 m/s | à 0,75 m/s, il manœuvre davantage aux portes (demi-tours) et perd du temps |
+
+Costmap locale : 7 m pour l'holonome, 4 m pour le différentiel. MPPI compte comme une collision toute trajectoire qui sort du costmap local. Sa demi-largeur doit donc couvrir l'horizon de MPPI (56 pas de 0,05 s, soit 2,8 s) à la vitesse maximale, plus la distance parcourue entre deux mises à jour du costmap et une cellule. Le test `test_mppi_horizon_within_local_costmap` vérifie cette relation pour les deux cinématiques, en simulation et avec le profil réel.
+
+Résultats sur le bureau et sur la salle vide, trois répétitions, du réglage initial au réglage final :
+
+| Robot, monde | Buts | Temps total (s) | Dégagement vrai min (m) | Erreur de localisation max (m) | Recoveries max |
+| --- | --- | --- | --- | --- | --- |
+| holonome, bureau | 15/15 | 697 → 521 | -0,028 → 0,072 | 1,00 → 0,060 | 9 → 0 |
+| différentiel, bureau | 12/12 | 552 → 317 | 0,074 → 0,149 | 0,24 → 0,067 | 5 → 0 |
+| holonome, salle vide | 15/15 | 106 → 91 | 0,095 → 0,096 | 0,083 → 0,028 | 0 → 0 |
+| différentiel, salle vide | 12/12 | 114 → 154 | 0,180 → 0,201 | 0,053 → 0,024 | 0 → 5 |
+
+Les 5 recoveries du différentiel en salle vide viennent d'une seule répétition du but situé 1 m derrière lui (demi-tour bloqué, 58 s au lieu de 14 s) ; une seconde série de trois répétitions donne 111 s sans recovery. Avant le réglage et le déplacement de quelques meubles, le bureau ne donnait que 18 buts sur 24.
 
 ### Mesurer avec `nav_benchmark`
 
 `nav_benchmark` (paquet `minipock_bringup`) envoie une suite de buts à chaque robot d'une simulation en cours et écrit un tableau Markdown : succès, durée en temps simulé, chemin parcouru rapporté à la distance couverte, dégagement minimal tiré du scan, changements de signe de la vitesse angulaire à moins de 0,5 m du but, dérive de cap pour les buts qui doivent garder leur cap (déplacement latéral d'un robot holonome) et erreur finale de position et de cap. Les robots font leurs buts en parallèle, et reviennent à leur point de départ entre deux répétitions.
 
-Le dépôt fournit une flotte et une suite de buts dans le monde `empty_room_world` : ligne droite, demi-tour sur place, but derrière le robot, déplacement latéral (holonome) et but à 0,3 m d'un mur. Dans le conteneur, depuis la racine du dépôt (`/workspaces/minipock` avec `docker compose`), lancer la simulation :
+Deux jeux de buts sont fournis dans `minipock_bringup/test/data` :
+
+- `benchmark_fleet.yaml` et `benchmark_goals.yaml`, dans le monde `empty_room_world` : ligne droite, demi-tour sur place, but derrière le robot, déplacement latéral (holonome) et but à 0,3 m d'un mur ;
+- `benchmark_office_fleet.yaml` et `benchmark_office_goals.yaml`, dans le monde `office` : les salles nord, nord-est, nord-ouest, est et sud-est, avec le parcours de démo, à travers les portes.
+
+Dans le conteneur, depuis la racine du dépôt (`/workspaces/minipock` avec `docker compose`), lancer la simulation avec la flotte du banc choisi :
 
 ```shell
 ros2 launch minipock_bringup sim.launch.py headless:=true rviz:=false \
-  config:=/workspaces/minipock/minipock_bringup/test/data/benchmark_fleet.yaml
+  config:=/workspaces/minipock/minipock_bringup/test/data/benchmark_office_fleet.yaml
 ```
 
 puis, dans un second terminal, quand Nav2 est actif :
@@ -209,16 +260,40 @@ puis, dans un second terminal, quand Nav2 est actif :
 ```shell
 ros2 run minipock_bringup nav_benchmark --ros-args -p use_sim_time:=true \
   -p "robots:=[minipock_0, minipock_1]" \
-  -p goals_file:=/workspaces/minipock/minipock_bringup/test/data/benchmark_goals.yaml -p repeat:=3
+  -p goals_file:=/workspaces/minipock/minipock_bringup/test/data/benchmark_office_goals.yaml -p repeat:=3
 ```
 
-Le fichier de buts associe à chaque namespace une pose `start` et une liste `goals` (`name`, `pose` `[x, y, yaw]` dans `map`, et `keep_yaw: true` si le cap doit rester fixe). Pour comparer deux réglages, lancer le banc avant et après la modification et comparer les tableaux. La commande sort en erreur si `/clock` n'arrive pas en 30 s, si un serveur d'action manque ou si un but n'a pas de ligne dans le tableau.
+Pour la salle vide, prendre `benchmark_fleet.yaml` et `benchmark_goals.yaml`. Le fichier de buts associe à chaque namespace une pose `start` et une liste `goals` (`name`, `pose` `[x, y, yaw]` dans `map`, et `keep_yaw: true` si le cap doit rester fixe). Pour comparer deux réglages, lancer le banc avant et après la modification et comparer les tableaux. La commande sort en erreur si `/clock` n'arrive pas en 30 s, si un serveur d'action manque ou si un but n'a pas de ligne dans le tableau.
+
+#### Vérité terrain
+
+Avec les deux paramètres suivants, le banc lit les poses vraies de Gazebo et ajoute des colonnes :
+
+```shell
+ros2 run minipock_bringup nav_benchmark --ros-args -p use_sim_time:=true \
+  -p "robots:=[minipock_0, minipock_1]" \
+  -p goals_file:=/workspaces/minipock/minipock_bringup/test/data/benchmark_office_goals.yaml -p repeat:=3 \
+  -p ground_truth_topic:=/world/office/dynamic_pose/info \
+  -p map_yaml:=<install>/share/minipock_navigation2/map/office.yaml -p trace_file:=trace.csv
+```
+
+Le topic dépend du monde (`/world/<monde>/dynamic_pose/info`), `<install>` est le dossier d'installation de l'espace de travail. Colonnes ajoutées :
+
+- recoveries rapportées par `NavigateToPose` ;
+- dégagement vrai : distance entre le disque de 0,17 m posé à la pose Gazebo et la cellule occupée la plus proche de la carte. Il voit un contact sous le plan du LiDAR, que le dégagement tiré du scan ne voit pas ;
+- distance vraie au robot le plus proche (zéro ou moins : contact) ;
+- erreur de localisation : écart entre la pose `map → base_footprint` et la pose vraie au même instant ; « - » quand aucune pose vraie n'est tombée à moins de 0,05 s d'une pose localisée.
+
+`trace_file` écrit toutes les 0,1 s la pose vraie, ses dégagements et la pose localisée, dans un fichier CSV. Si la pose vraie d'un robot n'arrive pas dans les 30 s qui suivent `/clock` (nom de monde faux dans le topic, autre `GZ_PARTITION`), le banc sort en erreur et affiche les erreurs de `gz topic`.
 
 Les valeurs mesurées sont celles de la simulation : elles ne remplacent pas un essai sur le robot réel.
 
-### État du réglage
+### Limites connues
 
-Le réglage fin du franchissement des portes est en cours : les paramètres actuels sont des valeurs de départ prudentes, qui n'ont pas été réglées pour des passages étroits. Le tableau de résultats avant et après réglage sera ajouté ici une fois ce réglage terminé.
+- Les robots ne se voient pas entre eux : chaque LiDAR ne voit de l'autre robot que le boîtier du LD19, le châssis étant sous le plan du scan. Les deux robots peuvent se toucher (jusqu'à -0,05 m mesuré sur le banc). Les paramètres d'un robot n'y changent rien : il faudrait publier l'empreinte des autres robots dans les costmaps, ou coordonner la flotte (Open-RMF).
+- Un obstacle sous le plan du LiDAR (à 0,1475 m du sol) et absent de la carte, comme une chaise déplacée, un pied de table ou un câble, reste invisible au costmap local et au collision monitor. Seuls les obstacles de la carte sont évités, par le plan global. C'est un risque à garder en tête sur le robot réel.
+- Les vitesses et l'AMCL du profil du robot réel sont des valeurs prudentes, à régler sur le robot.
+- Le différentiel fait parfois des demi-tours lents (une répétition sur six du but situé 1 m derrière lui, 58 s), et s'arrête parfois avec un écart latéral à l'arrivée dans la salle est.
 
 ## Envoyer des buts par programme
 

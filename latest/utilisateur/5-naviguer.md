@@ -71,4 +71,6 @@ ros2 action send_goal /minipock_1/navigate_to_pose nav2_msgs/action/NavigateToPo
 
 ## Vitesses
 
-La navigation limite le robot à 0,5 m/s en marche avant, 0,25 m/s en marche arrière et 1,5 rad/s en rotation, bien en dessous des [limites du robot](./1-presentation.md#limites-de-vitesse). Un robot holonome se déplace aussi latéralement, jusqu'à 0,5 m/s. Les paramètres se règlent par robot : voir [Navigation](../developpeur/6-navigation.md#paramètres).
+Sur le robot réel, la navigation applique un profil prudent : 0,3 m/s en marche avant (et en latéral pour un robot holonome), 0,25 m/s en marche arrière pour un holonome et 0,15 m/s pour un différentiel, 1,0 rad/s en rotation. C'est bien en dessous des [limites du robot](./1-presentation.md#limites-de-vitesse), parce que le robot garde la dernière consigne reçue si la liaison coupe : plus il va lentement, moins il va loin avant qu'on puisse l'arrêter. Le profil s'applique sans rien configurer.
+
+En simulation, un robot différentiel va jusqu'à 0,5 m/s et 1,5 rad/s, un robot holonome jusqu'à 0,75 m/s dans toutes les directions et 2,0 rad/s. Les paramètres se règlent par robot : voir [Navigation](../developpeur/6-navigation.md#paramètres).

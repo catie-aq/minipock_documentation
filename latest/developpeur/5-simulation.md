@@ -13,13 +13,17 @@ Les mondes sont dans `minipock_gz/worlds/` et se désignent par leur nom de fich
 
 | Monde | Carte | Description |
 | --- | --- | --- |
-| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, tirés du monde `husarion_office` de Husarion ; monde de `minipocks.yaml` et monde par défaut de `world.launch.py` lancé seul |
+| `office` | `office` | bureaux meublés d'environ 15 m sur 15 m, tirés du monde `husarion_office` de Husarion, dont quelques meubles sont déplacés (voir ci-dessous) ; monde de `minipocks.yaml` et monde par défaut de `world.launch.py` lancé seul |
 | `empty_room_world` | `empty_room_map` | salle vide, utilisée aussi par la démonstration Open-RMF et par le banc de buts |
 | `minipock_world` | aucune | ancien monde : il charge ses modèles depuis Fuel, donc demande un accès réseau, et n'est plus le défaut |
 
 ![Monde office dans Gazebo](../../img/simulation/office_perspective.jpg)
 
 `world.launch.py` ajoute lui-même à `GZ_SIM_RESOURCE_PATH` les dossiers `worlds` et `models` de `minipock_gz` et le dossier de partage de `minipock_description` : le lancement ne dépend pas du `.bashrc` de l'image.
+
+Par rapport à `husarion_office`, deux passages trop étroits pour un robot de 0,34 m ont été élargis : la cuisine de la salle nord-est est déplacée de 0,55 m vers le nord (le passage entre la cuisine et le frigo faisait 0,50 m), et l'îlot de bureaux de la salle sud-est est devenu un bureau contre le mur sud, chaises rentrées (le passage entre bureaux faisait 0,35 à 0,50 m). Aucun meuble n'est ajouté ni retiré, et la carte `office` a été régénérée. Le passage le plus étroit de la carte est une porte de 0,65 m.
+
+La collision d'un meuble ne suit pas toujours son visuel : celle d'une chaise de bureau (`DeskChair`) est un cylindre de 0,33 m de rayon, présent dans la carte, alors que le LiDAR, à 0,1475 m du sol, ne voit que ses pieds, à moins de 0,18 m du centre (les roulettes vont jusqu'à 0,34 m au sol).
 
 Le monde `office` ne télécharge rien : tous ses modèles sont copiés dans `minipock_gz/models/`. L'origine et la licence de chaque modèle sont dans `minipock_gz/worlds/ATTRIBUTION.md`, et le test `minipock_gz/test/test_office_world.py` vérifie que tout modèle utilisé y figure et qu'aucune URI Fuel (`https://fuel...`) ne reste dans le monde. Le test `test_worlds.py` fait la même vérification pour `empty_room_world` et refuse tout chemin absolu dans un monde.
 
