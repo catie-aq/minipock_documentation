@@ -37,10 +37,13 @@ scripts/docker-run.sh --gpu "colcon build --symlink-install --merge-install"
 ```
 
 - `--gpu` donne le GPU NVIDIA au conteneur (rendu matériel de Gazebo, NVIDIA container toolkit requis) ; `--gui` active l'affichage X11 pour RViz et Gazebo ; `--print` affiche la commande `docker` sans l'exécuter.
+- Avec `--gpu` et `--gui` ensemble, le script pose les variables du PRIME render offload (`__NV_PRIME_RENDER_OFFLOAD=1`, `__GLX_VENDOR_LIBRARY_NAME=nvidia`, `__VK_LAYER_NV_optimus=NVIDIA_only`). Sur un portable hybride, l'écran est piloté par le GPU intégré : sans ces variables, Gazebo y crée son contexte GL et se bloque au démarrage (le serveur ne répond pas, les robots ne sont jamais créés et Nav2 attend des frames `odom` qui n'arrivent pas). Elles restent sans effet quand le GPU NVIDIA pilote l'écran.
 - `MINIPOCK_WS` désigne l'espace de travail (par défaut `../ws`, à côté du dépôt) : en donner un par copie de travail du dépôt.
 - `IMAGE` désigne l'image (par défaut `ghcr.io/catie-aq/minipock:<version>-simulation`, la version étant celle de `minipock/package.xml` ; `minipock:dev-simulation` après un build local).
 - `ROS_DOMAIN_ID` et `GZ_PARTITION` sont dérivés du chemin du dépôt, la découverte est limitée à la machine : des simulations lancées depuis des copies différentes ne se voient pas.
-- `DOCKER_EXTRA` ajoute des options à `docker run`, par exemple `-e LIBGL_ALWAYS_SOFTWARE=1`.
+- `DOCKER_EXTRA` ajoute des options à `docker run`, par exemple `-e LIBGL_ALWAYS_SOFTWARE=1`. Elles sont passées après celles du script, qui peuvent donc être surchargées : pour une même variable, le dernier `-e` l'emporte.
+
+Piège après un `docker stop` : le conteneur est alors tué (SIGKILL) et laisse des sémaphores Fast DDS verrouillés dans `/dev/shm`. Les lancements suivants se bloquent à la création des participants (aucun message, Nav2 ne devient jamais actif), même avec `FASTDDS_BUILTIN_TRANSPORTS=UDPv4`, et `fastdds shm clean` ne les retire pas. Quand aucune simulation ne tourne, supprimer ses propres fichiers `/dev/shm/fastrtps_port*` et `/dev/shm/sem.fastrtps_port*`.
 
 Le dossier `.devcontainer` sert aussi à VS Code (extension Dev Containers) : `devcontainer.json` ouvre le dépôt dans l'image `main-real`, avec le réseau de l'hôte, `/dev/dri` et `/dev/shm` montés et `ROS_DOMAIN_ID=10`.
 
